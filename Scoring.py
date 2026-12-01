@@ -375,3 +375,45 @@ def score_event_windows(real_ds, pred_ds, times, half_width, metric="r2",
         results.append(pooled_score(r, p, metric) if pooled
                        else score(r, p, metric, **score_kwargs))
     return xr.concat(results, dim="event").assign_coords(event=windows.event.values)
+
+
+def report_result(real_ds, pred_ds, trial_mask=None, min_trial_frac=0.5,
+                times=None, half_width=None):
+    """The same scores for any model, on the same trials (e.g. the test trials).
+
+    - R2 / corr pooled : all valid points of all trials stacked (main score)
+    - EV per trial     : explained variance of each trial (ignores each trial's offset),
+                         averaged over electrodes, then over trials
+    - grand average    : trials and participants averaged first, only on the samples
+                         where >= min_trial_frac of the trials are still running
+    - R2 window evK    : (only if times and half_width are given) pooled R2 in a window
+                         of +-half_width samples around event K
+    """
+    if trial_mask is not None:
+        real_ds, pred_ds = real_ds.copy(), pred_ds.copy()
+        real_ds["data"] = real_ds["data"].where(trial_mask)
+        pred_ds["data"] = pred_ds["data"].where(trial_mask)
+
+    avg = dict(average_trial=True, average_participant=True, average_channel=True,
+               min_trial_frac=min_trial_frac)
+    ev_trials = score(real_ds, pred_ds, "explained_variance", average_channel=True)
+
+    out = {
+        "R2 pooled":      float(pooled_score(real_ds, pred_ds, "r2").mean()),
+        "corr pooled":    float(pooled_score(real_ds, pred_ds, "corr").mean()),
+        "EV per trial":   float(ev_trials.mean(skipna=True)),
+        "R2 grand avg":   float(score(real_ds, pred_ds, "r2", **avg)),
+        "EV grand avg":   float(score(real_ds, pred_ds, "explained_variance", **avg)),
+        "corr grand avg": float(score(real_ds, pred_ds, "corr", **avg)),
+    }
+
+    # Optional: score around each event (the trials are already masked above)
+    if times is not None and half_width is not None:
+        win = score_event_windows(real_ds, pred_ds, times, half_width).mean("channel")
+        for k, v in zip(win.event.values, win.values):
+            out[f"R2 window ev{int(k)}"] = float(v)
+
+    return out
+
+
+
