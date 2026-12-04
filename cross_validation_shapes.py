@@ -554,6 +554,109 @@ class EventShapeCV:
             previous = dict(current) # b) remember new shapes and do another pass
         return pd.DataFrame(rows), dict(current)
 
+    def cross_validate_residuals(self, folds, test_mask=None, min_frac=0.2, verbose=True):
+        """Learn the events ONE AFTER THE OTHER on the residual, each on its own window.
+
+        Event e is learned (aligned on its HMP time) on the samples from the START OF
+        THE TRIAL to the NEXT EVENT (to the RT for the last event), on the residual:
+            event 0: real EEG                                       [0, event 1)
+            event 1: real EEG - pred(0)                             [0, event 2)
+            event 2: real EEG - pred(0) - pred(1)                   [0, event 3)
+            event 3: real EEG - pred(0) - pred(1) - pred(2)         [0, RT)
+        and its prediction is kept only on that window. No candidate shapes, no width
+        to choose: each shape is the average residual (projected on the event's scalp
+        map) at each lag from the event, in amplitude units of the map (not normalised).
+
+        folds     : output of `shape_kfold_masks` (fit on train, score on validation).
+        test_mask : optional; if given, the events are learned on all non-test trials
+                    and the test trials are scored once.
+        min_frac  : lags covered by fewer than min_frac x the best-covered lag are set
+                    to 0 (too few trials there, pure noise).
+
+        Returns
+        -------
+        cv   : DataFrame, one row per (event, fold); r2 = R2 of the prediction made
+               of events 0..e, against the real EEG of the validation trials.
+        test : None, or a dict with 'r2_overall', 'r2_after_event', 'prediction',
+               'test_points' and 'templates' (for simulate_from_hmpfit).
+        """
+        if self.maps == "lstsq":
+            raise ValueError("cross_validate_residuals works with maps='train_mean' only")
+        ne = self.n_events
+        usable = (self.rt > 0)[self.ri, self.ei]
+
+        # window of each event, in every trial: [0, next event) or [0, RT) for the last
+        nxt = [self.ev_time_pts[:, e + 1] if e < ne - 1 else self.rt[self.ri, self.ei]
+               for e in range(ne)]
+        lag = [self.si - self.ev_time_pts[:, e] for e in range(ne)]       # lag from the event
+        inwin = [usable & (self.si < nxt[e]) for e in range(ne)]
+        H = [max(int(np.abs(lag[e][inwin[e]]).max()), 1) for e in range(ne)]
+
+        def learn_shape(e, resid, W, train_pts):
+            """Average residual, projected on the map of event e, at every lag."""
+            sel = train_pts & inwin[e]
+            m = W[self.ri[sel], self.ei[sel], e]                              # (n_sel, C)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                proj = np.einsum("pc,pc->p", resid[sel], m) / (m ** 2).sum(axis=1)
+            ok = np.isfinite(proj)
+            n = 2 * H[e] + 1
+            idx = lag[e][sel][ok] + H[e]
+            sums = np.bincount(idx, weights=proj[ok], minlength=n)
+            counts = np.bincount(idx, minlength=n)
+            tmpl = np.divide(sums, counts, out=np.zeros(n), where=counts > 0)
+            tmpl[counts < min_frac * counts.max()] = 0.0                      # too few trials
+            return tmpl
+
+        def fit(train_mask):
+            """Learn the events one after the other on the training trials."""
+            W = self.maps_from(train_mask)
+            train_pts = self.pts(train_mask) & usable
+            resid = self.Y.copy()                     # "new EEG", updated after each event
+            cols, templates = [], {}
+            for e in range(ne):
+                tmpl = learn_shape(e, resid, W, train_pts)
+                key = ("residual", e)
+                col = self.column(e, tmpl, key) * inwin[e]     # bump only on its window
+                self._col.pop(key)                             # depends on the residual
+                resid -= col[:, None] * W[self.ri, self.ei, e] # remove it from the EEG
+                cols.append(col)
+                templates[e] = ShapeTemplate(tmpl)
+            return np.column_stack(cols), W, templates
+
+        def r2_after_each_event(X, W, pts):
+            """R2 of the prediction made of events 0..e, for every e."""
+            out = []
+            for e in range(ne):
+                Xe = X.copy()
+                Xe[:, e + 1:] = 0                              # events not added yet
+                out.append(float(np.nanmean(shape_r2_per_channel(
+                    self.Y[pts], self._predict(Xe, pts, W)))))
+            return out
+
+        # cross-validation: learn on the training folds, score the validation fold
+        rows = []
+        for f, (tr, va) in enumerate(folds):
+            X, W, _ = fit(tr)
+            for e, r2 in enumerate(r2_after_each_event(X, W, self.pts(va))):
+                rows.append({"event": e, "fold": f, "r2": r2})
+        cv = pd.DataFrame(rows)
+        if verbose:
+            for e, r2 in cv.groupby("event")["r2"].mean().items():
+                print(f"after event {e}: mean validation R2 = {r2:.4f}")
+
+        # optional final test: learn on all non-test trials, score the test trials
+        test = None
+        if test_mask is not None:
+            X, W, templates = fit(~_shape_mask_np(test_mask))
+            te = self.pts(test_mask)
+            r2s = r2_after_each_event(X, W, te)
+            test = {"r2_overall": r2s[-1], "r2_after_event": r2s,
+                    "prediction": self._predict(X, te, W), "test_points": te,
+                    "templates": templates}
+            if verbose:
+                print(f"test R2 (all events) = {r2s[-1]:.4f}")
+        return cv, test
+
     # ---- final evaluation -------------------------------------------------------
     def evaluate(self, widths, test_mask, half_width, train_mask=None):
         """Score the test trials. Maps and learned shapes are computed on `train_mask`
