@@ -78,6 +78,7 @@ Everything is in microvolts.
 """
 import numpy as np
 import pandas as pd
+from Scoring import per_channel
 
 UV = 1e6  # volts -> microvolts
 
@@ -165,21 +166,15 @@ def learned_half_width(spec):
     return int(spec.split(":")[1])
 
 
-def shape_r2_per_channel(Y, P):
-    """R2 per electrode, Y and P of shape (n_points, n_channels) (sklearn's definition)."""
-    if len(Y) < 2:
-        return np.full(Y.shape[1], np.nan)
-    ss_res = ((Y - P) ** 2).sum(axis=0)
-    ss_tot = ((Y - Y.mean(axis=0)) ** 2).sum(axis=0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return 1 - ss_res / ss_tot
-
-
 class ShapeTemplate:
     """Template learned from the data; usable in simulate_from_hmpfit (needs `.template`)."""
     def __init__(self, template):
         self.template = np.asarray(template, dtype=float)
 
+def pooled_r2(Y, P):
+    """Pooled R2: one R2 per electrode (sklearn's r2_score, through Scoring.per_channel),
+    averaged over electrodes. Y and P of shape (n_points, n_channels)."""
+    return float(np.nanmean(per_channel(Y.T, P.T, "r2")))
 
 # =============================================================================
 # 3. The cross-validation engine
@@ -534,8 +529,7 @@ class EventShapeCV:
 
                         sel = va & win # = validation points inside scoring window
                         # scoring:
-                        r2 = np.nanmean(shape_r2_per_channel(self.Y[sel],
-                                                             self._predict(X, sel, W_p, b_p)))
+                        r2 = pooled_r2(self.Y[sel], self._predict(X, sel, W_p, b_p))
                         rows.append({"pass": p, "event": e, "shape": str(w),
                                      "fold": f, "r2": r2, "_spec": w})
                 # keeping the best shape for this event:
@@ -554,108 +548,157 @@ class EventShapeCV:
             previous = dict(current) # b) remember new shapes and do another pass
         return pd.DataFrame(rows), dict(current)
 
-    def cross_validate_residuals(self, folds, test_mask=None, min_frac=0.2, verbose=True):
-        """Learn the events ONE AFTER THE OTHER on the residual, each on its own window.
+    # ---- events learned one after the other: old shapes or residual ---------------
+    def cross_validate_residuals(self, widths_grid, folds, test_mask=None, min_frac=0.2,
+                                 residual_widths=(10, 25, 50, 100), n_passes=3,
+                                 criterion="ev", verbose=True):
+        """Learn the events one after the other. For each event, the candidates are:
+            - every shape of `widths_grid`, as in cross_validate (half-sine widths in ms,
+              or "learned:N" learned on the REAL EEG, +-N samples around the event);
+            - "residual": shape learned on the RESIDUAL (real EEG minus the events
+              already kept), from the START OF THE TRIAL to the next event (RT for the
+              last event), and kept only on that window;
+            - "residual:N": the same, but only +-N samples around the event (still cut
+              at the start of the trial and at the next event), for N in residual_widths.
+        The candidate with the best explained variance per trial on the validation folds
+        is kept; it is then removed from the EEG before the next event.
+        criterion   : "ev" (default) = choose on the explained variance per trial;
+                      "r2" = choose on the pooled R2 (as in cross_validate).
 
-        Event e is learned (aligned on its HMP time) on the samples from the START OF
-        THE TRIAL to the NEXT EVENT (to the RT for the last event), on the residual:
-            event 0: real EEG                                       [0, event 1)
-            event 1: real EEG - pred(0)                             [0, event 2)
-            event 2: real EEG - pred(0) - pred(1)                   [0, event 3)
-            event 3: real EEG - pred(0) - pred(1) - pred(2)         [0, RT)
-        and its prediction is kept only on that window. No candidate shapes, no width
-        to choose: each shape is the average residual (projected on the event's scalp
-        map) at each lag from the event, in amplitude units of the map (not normalised).
+        widths_grid : e.g. [20, 50, 100, "learned:10", "learned:25"] ("residual" and
+                      "residual:N" are added).
+        residual_widths : the N of the "residual:N" candidates, in samples.
+        n_passes    : number of passes. Pass 1 = one event after the other; in the next
+                      passes every event is chosen again with all the others removed
+                      (stops early when nothing changes).
+        folds       : output of `shape_kfold_masks` (learn on train, choose on validation).
+        test_mask   : optional; if given, the chosen shapes are relearned on all non-test
+                      trials and the test trials are scored once.
+        min_frac    : for "residual": lags seen in fewer than min_frac x the best-covered
+                      lag are set to 0.
 
-        folds     : output of `shape_kfold_masks` (fit on train, score on validation).
-        test_mask : optional; if given, the events are learned on all non-test trials
-                    and the test trials are scored once.
-        min_frac  : lags covered by fewer than min_frac x the best-covered lag are set
-                    to 0 (too few trials there, pure noise).
-
-        Returns
-        -------
-        cv   : DataFrame, one row per (event, fold); r2 = R2 of the prediction made
-               of events 0..e, against the real EEG of the validation trials.
-        test : None, or a dict with 'r2_overall', 'r2_after_event', 'prediction',
-               'test_points' and 'templates' (for simulate_from_hmpfit).
+        Returns cv (one row per event, shape, fold), chosen {event: shape} and test (None,
+        or a dict with 'r2_overall', 'ev_per_trial', 'prediction', 'test_points',
+        'templates').
         """
-        if self.maps == "lstsq":
-            raise ValueError("cross_validate_residuals works with maps='train_mean' only")
-        ne = self.n_events
+        ne, C = self.n_events, self.Y.shape[1]      # ne = # of events, C = # of electrodes
+        candidates = (list(widths_grid) + [f"residual:{n}" for n in residual_widths]
+                      + ["residual"])
         usable = (self.rt > 0)[self.ri, self.ei]
-
-        # window of each event, in every trial: [0, next event) or [0, RT) for the last
         nxt = [self.ev_time_pts[:, e + 1] if e < ne - 1 else self.rt[self.ri, self.ei]
-               for e in range(ne)]
-        lag = [self.si - self.ev_time_pts[:, e] for e in range(ne)]       # lag from the event
-        inwin = [usable & (self.si < nxt[e]) for e in range(ne)]
-        H = [max(int(np.abs(lag[e][inwin[e]]).max()), 1) for e in range(ne)]
+               for e in range(ne)]      # timepoint of next event: allows to define window for event shapes
+        lag = [self.si - self.ev_time_pts[:, e] for e in range(ne)] # time difference of timepoints to event time
+        res_win = [usable & (self.si < nxt[e]) for e in range(ne)]  # True for eacch point btwn start and next event
 
-        def learn_shape(e, resid, W, train_pts):
-            """Average residual, projected on the map of event e, at every lag."""
-            sel = train_pts & inwin[e]
-            m = W[self.ri[sel], self.ei[sel], e]                              # (n_sel, C)
-            with np.errstate(invalid="ignore", divide="ignore"):
-                proj = np.einsum("pc,pc->p", resid[sel], m) / (m ** 2).sum(axis=1)
-            ok = np.isfinite(proj)
-            n = 2 * H[e] + 1
-            idx = lag[e][sel][ok] + H[e]
-            sums = np.bincount(idx, weights=proj[ok], minlength=n)
-            counts = np.bincount(idx, minlength=n)
-            tmpl = np.divide(sums, counts, out=np.zeros(n), where=counts > 0)
-            tmpl[counts < min_frac * counts.max()] = 0.0                      # too few trials
-            return tmpl
+        def predict(kept, W, pts):
+            """Sum of the kept events [(column, event)] on the points `pts`.
+            kept        : list of events already kept"""
+            P = np.zeros((int(pts.sum()), C))
+            for col, e in kept:     # e = event, col: value of shape of event
+                P += col[pts][:, None] * W[self.ri[pts], self.ei[pts], e]
+                # col[pts] = values of shape at timepoints pts
+                # W[self.ri[pts], self.ei[pts], e] = map of event for each time point pts (one value per electrode)
+                # P = prediction of each electrodes at time points pts
+            return P
 
-        def fit(train_mask):
-            """Learn the events one after the other on the training trials."""
-            W = self.maps_from(train_mask)
-            train_pts = self.pts(train_mask) & usable
-            resid = self.Y.copy()                     # "new EEG", updated after each event
-            cols, templates = [], {}
-            for e in range(ne):
-                tmpl = learn_shape(e, resid, W, train_pts)
-                key = ("residual", e)
-                col = self.column(e, tmpl, key) * inwin[e]     # bump only on its window
-                self._col.pop(key)                             # depends on the residual
-                resid -= col[:, None] * W[self.ri, self.ei, e] # remove it from the EEG
-                cols.append(col)
-                templates[e] = ShapeTemplate(tmpl)
-            return np.column_stack(cols), W, templates
+        def learn(e, shape, W, train_mask, kept):
+            """ Learn shape of candate: Column (bump of event e at every point) and template for one candidate."""
+            if str(shape).startswith("residual"):       # for "residual" only
+                win = res_win[e]        # window = from the start of the trial to the next event;
+                if ":" in str(shape):   # for "residual:n": +-N samples around the event
+                    win = win & (np.abs(lag[e]) <= int(str(shape).split(":")[1]))
+                sel = self.pts(train_mask) & usable & win   # training points inside the window
+                data = self.Y[sel] - predict(kept, W, sel)    # residual = real EEG - events already kept
+                # project the residual on the event's map:
+                # each point becomes one number, "how much of this event in each electrode":
+                m = W[self.ri[sel], self.ei[sel], e]
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    proj = np.einsum("pc,pc->p", data, m) / (m ** 2).sum(axis=1)
+                ok = np.isfinite(proj)
+                # average of these numbers at each lag from the event = the shape:
+                H = max(int(np.abs(lag[e][win]).max()), 1)  # # biggest delay -> the shape goes from -H to +H
+                idx = lag[e][sel][ok] + H  # shift lags to bin indices 0..2H (bincount needs >= 0); bin H = event
+                sums = np.bincount(idx, weights=proj[ok], minlength=2 * H + 1) # sum of projections per lag
+                counts = np.bincount(idx, minlength=2 * H + 1)  # number of points per lag
+                tmpl = np.divide(sums, counts, out=np.zeros(2 * H + 1), where=counts > 0) # mean per lag = the shape (0 if no point)
 
-        def r2_after_each_event(X, W, pts):
-            """R2 of the prediction made of events 0..e, for every e."""
-            out = []
-            for e in range(ne):
-                Xe = X.copy()
-                Xe[:, e + 1:] = 0                              # events not added yet
-                out.append(float(np.nanmean(shape_r2_per_channel(
-                    self.Y[pts], self._predict(Xe, pts, W)))))
-            return out
+                tmpl[counts < min_frac * counts.max()] = 0.0 # lags seen in too few trials are set to 0
 
-        # cross-validation: learn on the training folds, score the validation fold
-        rows = []
-        for f, (tr, va) in enumerate(folds):
-            X, W, _ = fit(tr)
-            for e, r2 in enumerate(r2_after_each_event(X, W, self.pts(va))):
-                rows.append({"event": e, "fold": f, "r2": r2})
-        cv = pd.DataFrame(rows)
-        if verbose:
-            for e, r2 in cv.groupby("event")["r2"].mean().items():
-                print(f"after event {e}: mean validation R2 = {r2:.4f}")
+                # place the shape in every trial, centred on the event, cut to its window
+                col = self.column(e, tmpl, ("tmp", e)) * win  # kept only on its window
+                self._col.pop(("tmp", e))
+                return col, tmpl
 
-        # optional final test: learn on all non-test trials, score the test trials
+            if is_learned_shape(shape):   # no residual, on whole real EEG
+                tmpl = self.learned_template(e, learned_half_width(shape), W, train_mask)
+                col = self.column(e, tmpl, ("tmp", e))
+                self._col.pop(("tmp", e))
+                return col, tmpl
+
+            tmpl = self._halfsine(shape)                      # half-sine (does not depend on data)
+            return self.column(e, tmpl, ("hs", e, float(shape))), tmpl
+
+
+        # cross-validation: event by event, choose the shape, keep it, go on.
+        # Pass 1: the events not fitted yet are absent. Later passes: each event is
+        # chosen again, with ALL the other events (from the previous choices) removed.
+
+        # one entry per fold: its training trials, its train-mean maps, its validation
+        # points, and the shapes kept so far {event: column}
+        folds = [{"tr": tr, "W": self.maps_from(tr), "val": self.pts(va), "kept": {}}
+                 for tr, va in folds]
+        rows, history = [], []                     # rows: every score; history: the choices of every pass
+        for p in range(1, n_passes + 1):           # passes over all the events
+            chosen = {}                            # shape chosen for each event in this pass
+            for e in range(ne):                    # events one after the other
+                cols = {}                          # column of every candidate, per fold
+                for s in candidates:               # try every candidate shape
+                    for f, d in enumerate(folds):  # in every fold
+                        others = [(c, k) for k, c in d["kept"].items() if k != e]   # all OTHER kept events
+                        col, _ = learn(e, s, d["W"], d["tr"], others)                # learn the shape on the training folds
+                        cols[str(s), f] = col
+                        r2 = pooled_r2(self.Y[d["val"]], predict(others + [(col, e)], d["W"], d["val"]))  # score on the validation fold
+                        rows.append({"pass": p, "event": e, "shape": str(s), "fold": f,
+                                     "r2": r2})
+                if p > 1:                          # from pass 2: also try keeping the current shape
+                    for f, d in enumerate(folds):
+                        others = [(c, k) for k, c in d["kept"].items() if k != e]
+                        cols["keep", f] = d["kept"][e]
+                        r2 = pooled_r2(self.Y[d["val"]], predict(others + [(d["kept"][e], e)], d["W"], d["val"]))
+                        rows.append({"pass": p, "event": e, "shape": "keep", "fold": f,
+                                     "r2": r2})
+                cv = pd.DataFrame(rows)
+                # mean validation R2 over the folds, for every candidate of this event and pass
+                mean_r2 = cv[(cv["pass"] == p) & (cv["event"] == e)].groupby("shape")["r2"].mean()
+                best = mean_r2.idxmax()                                              # best candidate
+                chosen[e] = (history[-1][e] if best == "keep"                        # "keep": same shape as last pass
+                             else next(s for s in candidates if str(s) == best))     # otherwise: the candidate itself
+                for f, d in enumerate(folds):
+                    d["kept"][e] = cols[best, f]      # replaces this event's previous shape
+                if verbose:
+                    print(f"pass {p}, event {e}: best {chosen[e]} (R2 {mean_r2[best]:.4f})")
+            history.append(chosen)                    # remember this pass's choices
+            if p > 1 and chosen == history[-2]:       # nothing changed: stop
+                break
+
+        # final test: redo the same passes on all non-test trials, score the test trials
         test = None
         if test_mask is not None:
-            X, W, templates = fit(~_shape_mask_np(test_mask))
-            te = self.pts(test_mask)
-            r2s = r2_after_each_event(X, W, te)
-            test = {"r2_overall": r2s[-1], "r2_after_event": r2s,
-                    "prediction": self._predict(X, te, W), "test_points": te,
-                    "templates": templates}
+            tr = ~_shape_mask_np(test_mask)                        # all non-test trials
+            W, kept, templates = self.maps_from(tr), {}, {}        # their maps; shapes rebuilt below
+            for choice in history:                                 # replay every pass, in order
+                for e in range(ne):
+                    others = [(c, k) for k, c in kept.items() if k != e]
+                    kept[e], tmpl = learn(e, choice[e], W, tr, others)   # relearn the chosen shape
+                    templates[e] = ShapeTemplate(tmpl)                  # for simulate_from_hmpfit
+            te = self.pts(test_mask)                               # test points
+            P = predict([(c, k) for k, c in kept.items()], W, te)  # prediction with all events
+            r2 = pooled_r2(self.Y[te], P)
+            test = {"r2_overall": r2, "prediction": P,
+                    "test_points": te, "templates": templates}
             if verbose:
-                print(f"test R2 (all events) = {r2s[-1]:.4f}")
-        return cv, test
+                print(f"test: R2 pooled = {r2:.4f}")
+        return pd.DataFrame(rows), chosen, test
 
     # ---- final evaluation -------------------------------------------------------
     def evaluate(self, widths, test_mask, half_width, train_mask=None):
@@ -677,14 +720,13 @@ class EventShapeCV:
 
         # Test points → prediction → R² per electrode:
         te = self.pts(test_mask)
-        overall = shape_r2_per_channel(self.Y[te], self._predict(X, te, W_p, b_p))
+        overall = per_channel(self.Y[te].T, self._predict(X, te, W_p, b_p).T, "r2")
 
         # R² in a window around each event (test points only):
         per_event = []
         for e in range(self.n_events):
             sel = te & self.window(e, half_width)
-            per_event.append(np.nanmean(shape_r2_per_channel(self.Y[sel],
-                                                             self._predict(X, sel, W_p, b_p))))
+            per_event.append(pooled_r2(self.Y[sel], self._predict(X, sel, W_p, b_p)))
 
         self._col = {k: v for k, v in self._col.items() if k[-1] != "eval"} # removing eval: not reusing learned shapes
         return {"widths": widths, "r2_overall": float(np.nanmean(overall)),
@@ -728,14 +770,14 @@ def best_shapes(cv, pass_=None):
         out[int(r.event)] = r.shape
     return out
 
-
 def _shape_order(labels):
-    """Half-sine widths first (numeric order), then learned shapes."""
-    num = sorted([l for l in labels if not l.startswith("learned")], key=float)
-    lea = sorted([l for l in labels if l.startswith("learned")],
-                 key=lambda l: int(l.split(":")[1]))
-    return num + lea
-
+    """Half-sine widths first (numeric order), then learned shapes, then residual
+    shapes (residual:N, then residual), then 'keep'."""
+    num = sorted([l for l in labels if l.replace(".", "", 1).isdigit()], key=float)
+    lea = sorted([l for l in labels if l.startswith("learned")], key=lambda l: int(l.split(":")[1]))
+    res = sorted([l for l in labels if l.startswith("residual:")], key=lambda l: int(l.split(":")[1]))
+    end = [l for l in ("residual", "keep") if l in labels]
+    return num + lea + res + end
 
 def plot_shape_cv(cv, pass_=None):
     """One panel per event: mean CV R2 (+- standard error over folds) per shape,
@@ -774,3 +816,175 @@ def plot_shape_templates(templates, sfreq):
     ax.legend()
     plt.tight_layout()
     return fig
+
+
+def accumulation_shape(drift_rate, n_sim=2000, time_steps=3000, noise_std=0.1,
+                       threshold=1.0, seed=0):
+    """Average evidence-accumulation trace, aligned on the decision (threshold crossing).
+
+    Same process as helper_functions.EvidenceAccumulation: a random walk
+    (one step per sample, mean `drift_rate`, sd `noise_std`) until |evidence| reaches
+    `threshold`, flipped if it reaches the negative bound. The traces are aligned on
+    their crossing time and averaged (before its start a trace is 0: no evidence yet).
+    Returns an array indexed by "samples before the decision": [0] = decision time.
+    """
+    rng = np.random.default_rng(seed)
+    ev = np.cumsum(rng.normal(drift_rate, noise_std, (n_sim, time_steps)), axis=1)
+    cross = np.abs(ev) >= threshold
+    ok = cross.any(axis=1)                                 # traces that reach the bound
+    ev, t = ev[ok], np.argmax(cross[ok], axis=1)           # first crossing of each trace
+    ev *= np.sign(ev[np.arange(len(t)), t])[:, None]       # negative bound -> flipped
+    out = np.zeros(t.max() + 1)
+    for trace, ti in zip(ev, t):
+        out[:ti + 1] += trace[:ti + 1][::-1]               # [0] = crossing, [k] = k before
+    return out / len(t)
+
+
+def compare_shapes(templates, sfreq, chosen=None, hs_widths=range(20, 601, 10),
+                   drift_rates=(0.0, 0.005, 0.01, 0.02), noise_stds=(0.1, 0.05, 0.03, 0.02, 0.01),
+                   plot=True):
+    """Compare each learned shape with a half-sine and with an evidence-accumulation ramp.
+
+    For every event, two reference shapes are fitted to the learned one, both placed
+    like in the model (relative to the event time):
+      - half-sine centred on the event, width w in `hs_widths` (ms);
+      - accumulation ramp: average evidence-accumulation trace aligned on the
+        decision (= the event), as in EvidenceAccumulation, then back to 0 after the
+        event (slow rise, sharp drop); drift rate in `drift_rates` and noise in
+        `noise_stds` (with threshold 1, the noise mostly sets how long the rise is:
+        0.1, the value of EvidenceAccumulation, gives a rise of ~25-50 samples).
+    For each family the parameter with the highest correlation is kept. The
+    correlation is computed where either shape is non-zero. The plot shows the learned
+    shape with the closer of the two references; the table gives both.
+
+    templates : {event: template} (ShapeTemplate or array), e.g. tuner.templates_for(...)
+    sfreq     : sampling rate (epoch_data.sfreq).
+    chosen    : optional {event: shape label}, for the plot titles.
+
+    Returns a DataFrame, one row per event: best half-sine width and its correlation,
+    length of the best ramp (ms above 10 % of its peak before the event) and its
+    correlation, its (drift rate, noise), and which one is closer.
+    """
+    ramps = {(d, n): accumulation_shape(d, noise_std=n)         # computed once
+             for d in drift_rates for n in noise_stds}
+    rows, fits = [], {}
+    for e, tp in sorted(templates.items()):
+        y = np.asarray(getattr(tp, "template", tp), dtype=float)
+        k = np.arange(len(y)) - len(y) // 2                    # samples from the event
+        x = k * 1000 / sfreq                                   # ms from the event
+
+        def corr(ref):
+            keep = (y != 0) | (ref != 0)                       # where either is non-zero
+            if keep.sum() < 3 or ref[keep].std() == 0 or y[keep].std() == 0:
+                return np.nan
+            return float(np.corrcoef(y[keep], ref[keep])[0, 1])
+
+        def best_fit(make, params):
+            scores = [(corr(make(p)), p) for p in params]
+            scores = [s for s in scores if np.isfinite(s[0])]
+            return max(scores) if scores else (np.nan, None)
+
+        halfsine = lambda w: np.where(np.abs(x) < w / 2, np.cos(np.pi * x / w), 0.0)
+
+        def ramp(d):
+            r, before = ramps[d], -k                           # samples before the event
+            inside = (before >= 0) & (before < len(r))
+            return np.where(inside, r[np.clip(before, 0, len(r) - 1)], 0.0)
+
+        r_hs, w_hs = best_fit(halfsine, hs_widths)
+        r_rp, d_rp = best_fit(ramp, list(ramps))
+        if d_rp is not None:                                   # rise duration of the best ramp
+            rr = ramps[d_rp]
+            L_rp = int(np.argmax(rr < 0.1 * rr[0])) * 1000 / sfreq    # ms above 10 % of the peak
+        else:
+            L_rp = None
+        fits[e] = (x, y, halfsine(w_hs) if w_hs else None, ramp(d_rp) if d_rp is not None else None)
+        rows.append({"event": e, "shape": None if chosen is None else str(chosen[e]),
+                     "half-sine width (ms)": w_hs, "corr half-sine": r_hs,
+                     "ramp length (ms)": None if L_rp is None else round(L_rp),
+                     "corr accumulation": r_rp,
+                     "drift rate": None if d_rp is None else d_rp[0],
+                     "noise": None if d_rp is None else d_rp[1],
+                     "closer to": "half-sine" if r_hs >= r_rp else "accumulation"})
+
+    if plot:
+        import matplotlib.pyplot as plt
+        fig, axes = plt.subplots(1, len(fits), figsize=(4 * len(fits), 2.8))
+        for ax, (e, (x, y, hs, rp)), row in zip(np.atleast_1d(axes), fits.items(), rows):
+            nz = np.nonzero(y)[0]
+            lo, hi = nz.min(), nz.max()
+            pad = max(3, (hi - lo) // 10)
+            sl = slice(max(lo - pad, 0), min(hi + pad, len(y) - 1) + 1)
+            ax.plot(x[sl], y[sl], color="black", lw=2, label="learned")
+            if row["closer to"] == "half-sine":                  # only the closer reference
+                ref, col = hs, "C0"
+                lab = f"half-sine {row['half-sine width (ms)']} ms (r={row['corr half-sine']:.2f})"
+            else:
+                ref, col = rp, "C3"
+                lab = f"ramp {row['ramp length (ms)']} ms (r={row['corr accumulation']:.2f})"
+            if ref is not None:                                   # scale the reference to the shape
+                a = (y @ ref) / (ref @ ref) if ref @ ref > 0 else 0
+                ax.plot(x[sl], a * ref[sl], color=col, lw=1.4, ls="--", label=lab)
+            ax.axvline(0, color="grey", lw=0.6)
+            ax.axhline(0, color="grey", lw=0.4)
+            ax.set_title(f"event {e}" + (f": {row['shape']}" if row["shape"] else ""), fontsize=10)
+            ax.set_xlabel("time from event (ms)")
+            ax.legend(fontsize=7)
+        np.atleast_1d(axes)[0].set_ylabel("shape")
+        plt.tight_layout()
+        plt.show()
+    return pd.DataFrame(rows).set_index("event").round(3)
+
+def mix_halfsine_ramp(template, sfreq, hs_widths=range(20, 201, 10),
+                      drift_rates=(0.0, 0.005, 0.01, 0.02), noise_stds=(0.1, 0.05, 0.03, 0.02),
+                      plot=True, title=None):
+    """Fit the learned shape as a * half-sine + b * accumulation ramp (+ constant), by least
+    squares, for every half-sine width and ramp; keep the best fit (highest R2).
+    If plot: the learned shape, the fit, and its two components."""
+    y = np.asarray(getattr(template, "template", template), dtype=float)
+    k = np.arange(len(y)) - len(y) // 2                 # samples from the event
+    x = k * 1000 / sfreq                                # ms from the event
+    keep = y != 0
+    best = None
+    for (d, n) in [(d, n) for d in drift_rates for n in noise_stds]:
+        r = accumulation_shape(d, noise_std=n)
+        before = -k
+        ramp = np.where((before >= 0) & (before < len(r)), r[np.clip(before, 0, len(r) - 1)], 0.0)
+        for w in hs_widths:
+            hs = np.where(np.abs(x) < w / 2, np.cos(np.pi * x / w), 0.0)
+            X = np.column_stack([hs[keep], ramp[keep], np.ones(keep.sum())])
+            coef, *_ = np.linalg.lstsq(X, y[keep], rcond=None)
+            r2 = 1 - ((y[keep] - X @ coef) ** 2).sum() / ((y[keep] - y[keep].mean()) ** 2).sum()
+            if best is None or r2 > best["R2"]:
+                best = {"R2": r2, "half-sine width (ms)": w, "a (half-sine)": coef[0],
+                        "b (ramp)": coef[1], "constant": coef[2],
+                        "ramp length (ms)": round(int(np.argmax(r < 0.1 * r[0])) * 1000 / sfreq),
+                        "drift rate": d, "noise": n, "_hs": hs, "_ramp": ramp}
+
+    if plot:
+        import matplotlib.pyplot as plt
+        hs_part = best["a (half-sine)"] * best["_hs"]
+        ramp_part = best["b (ramp)"] * best["_ramp"]
+        fit = np.where(keep, hs_part + ramp_part + best["constant"], 0.0)
+        nz = np.nonzero(y)[0]
+        lo, hi = nz.min(), nz.max()
+        pad = max(3, (hi - lo) // 10)
+        sl = slice(max(lo - pad, 0), min(hi + pad, len(y) - 1) + 1)
+        fig, ax = plt.subplots(figsize=(6, 3))
+        ax.plot(x[sl], y[sl], color="black", lw=2, label="learned")
+        ax.plot(x[sl], fit[sl], color="C2", lw=1.5, label=f"fit (R2={best['R2']:.2f})")
+        ax.plot(x[sl], hs_part[sl], color="C0", ls="--", lw=1.2,
+                label=f"half-sine {best['half-sine width (ms)']} ms (a={best['a (half-sine)']:.2f})")
+        ax.plot(x[sl], ramp_part[sl], color="C3", ls="--", lw=1.2,
+                label=f"ramp {best['ramp length (ms)']} ms (b={best['b (ramp)']:.2f})")
+        ax.axvline(0, color="grey", lw=0.6)
+        ax.axhline(0, color="grey", lw=0.4)
+        ax.set_xlabel("time from event (ms)")
+        ax.set_ylabel("shape")
+        if title:
+            ax.set_title(title, fontsize=10)
+        ax.legend(fontsize=7)
+        plt.tight_layout()
+        plt.show()
+
+    return pd.Series({k_: v for k_, v in best.items() if not k_.startswith("_")}).round(3)
