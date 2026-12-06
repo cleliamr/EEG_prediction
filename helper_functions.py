@@ -94,7 +94,7 @@ def simulate_from_hmpfit(epoch_data,
             # 2 possibilities:
             # 1) template: evidence accumulation (the ramp)
             if isinstance(trial_template, EvidenceAccumulation):
-                prev_ev = trial_times[event-2].astype(int)
+                prev_ev = trial_times[event - getattr(trial_template, "start_back", 2)].astype(int)
                 dist_from_prev = trial_times[event]-prev_ev
                 trial_template = trial_template.find_closest(dist_from_prev)
                 length_of_event = len(trial_template)
