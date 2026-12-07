@@ -173,8 +173,12 @@ class ShapeTemplate:
 
 def pooled_r2(Y, P):
     """Pooled R2: one R2 per electrode (sklearn's r2_score, through Scoring.per_channel),
-    averaged over electrodes. Y and P of shape (n_points, n_channels)."""
-    return float(np.nanmean(per_channel(Y.T, P.T, "r2")))
+    averaged over electrodes. Y and P of shape (n_points, n_channels).
+    Returns NaN when the prediction is undefined (e.g. ramp_prev for event 0), so the candidate is skipped."""
+    ok = ~(np.isnan(Y).any(axis=1) | np.isnan(P).any(axis=1))   # points with no NaN
+    if ok.sum() < 2:                                           # R2 undefined with < 2 points
+        return np.nan
+    return float(np.nanmean(per_channel(Y[ok].T, P[ok].T, "r2")))
 
 # =============================================================================
 # 3. The cross-validation engine

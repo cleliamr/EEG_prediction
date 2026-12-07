@@ -9,7 +9,10 @@ __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
-.idea/
+.idea
+# Python environments (each person creates their own)
+eeg_pred/
+venv/
 
 # OS
 .DS_Store
