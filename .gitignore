@@ -4,6 +4,10 @@ data/
 *.nc
 *.fif
 
+data_new/
+*.fif
+*.npy
+
 # python
 __pycache__/
 *.pyc
