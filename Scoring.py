@@ -103,22 +103,37 @@ def average_signals(da, average_trial=False, average_participant=False):
 # 3. Score
 # -----------------------------------------------------------------------------
 def score(real_ds, pred_ds, metric="r2",
-              average_trial=False, average_participant=False, average_channel=False,
-              agg="mean", min_trial_frac=0.5):
+          average_trial=False, average_participant=False, average_channel=False,
+          agg="mean", min_trial_frac=0.5):
     """Average the signals as requested, then compute `metric` per electrode.
+
+    Choose WHAT is compared (single trials, participant ERPs or the
+    grand average) and HOW MANY numbers come out:
+
+    | Case | average_trial | average_participant | average_channel | Question answered                                   | Output dims                  |
+    |------|---------------|---------------------|-----------------|-----------------------------------------------------|------------------------------|
+    | 1    | False         | False               | False           | How well is each single trial predicted?            | (recording, epoch, channel)  |
+    | 2    | True          | False               | False           | How well is each participant's ERP predicted?       | (recording, channel)         |
+    | 2b   | True          | True                | False           | How well is the grand-average ERP predicted?        | (channel,)                   |
+    | 3    | True          | True                | True            | One summary number for the grand-average ERP        | scalar                       |
+
+    Averaging is done on the SIGNALS (real and predicted) before scoring;
+    `average_channel` instead averages the electrode SCORES at the end.
 
     Parameters
     ----------
     real_ds, pred_ds : xarray Datasets, dims (recording, epoch, channel, sample)
+        Real and predicted EEG, same shape. Samples after the RT are NaN.
     metric : "r2", "explained_variance", "mse", "mae" or "corr"
     average_trial : True -> average the signals over trials before scoring
     average_participant : True -> average the signals over participants before scoring
-    average_channel : True -> average the electrode SCORES at the end
+    average_channel : True -> average the electrode scores at the end
     agg : "mean" or "median", used only to average the electrode scores
-    min_trial_frac: cutoff for grand average to account for fact that all trials don't have the same length.
+    min_trial_frac : float in [0, 1], used only when the signals are averaged.
+
     Returns
     -------
-    xarray DataArray with the kept dims (see the table at the top of the file).
+    xarray DataArray with the dims of the table above (scalar for case 3).
     """
     if metric not in METRICS:
         raise ValueError(f"metric must be one of {list(METRICS)}")
@@ -164,7 +179,7 @@ def score(real_ds, pred_ds, metric="r2",
     for b in range(R.shape[0]):  # b = block number: 0, 1, 2, ...
         # block = piece of EEG of shape (electrodes, time) that gets scored separately
         # Nothing averaged: One block = One trial of one participant
-        # average_trial=True: One block = The ERP of one participan
+        # average_trial=True: One block = The ERP of one participant
         # average_trial + average_participant: One block = The grand-average ERP
         if np.isnan(R[b]).all():  # empty block (rejected trial) → skip
             continue
