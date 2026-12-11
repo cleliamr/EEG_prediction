@@ -20,7 +20,7 @@ Reconstruction performance is evaluated on held-out EEG trials using complementa
 Overall, this project evaluates the predictive capabilities of HMP, tests the assumptions underlying its neural event representations, and investigates whether trial-specific event timing provides information about EEG activity beyond conventional trial-averaged approaches.
 
 - Main Research Question: How well can data from a fitted HMP model predict EEG data?
-- Why it matters: It tests HMP's claim that it captures trial-to-trial variability that averaging (ERP) removes and tests if HMP modelling is realistic. By evaluating how accurately HMP reconstructs EEG signals, our findings can guide future improvements to the model and support its use in understanding cognitive processes involved in tasks, alongside traditional analyses of brain activity..
+- Why it matters: It tests HMP's claim that it captures trial-to-trial variability in EEG activity that is lost through conventional ERP averaging, while evaluating how accurately it can reconstruct realistic EEG signals. By evaluating how accurately HMP reconstructs EEG signals, our findings can guide future improvements to the model and support its use in understanding cognitive processes involved in tasks, alongside traditional analyses of brain activity.
 
 
 ## Setup and Installation
