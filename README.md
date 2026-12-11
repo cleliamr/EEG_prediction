@@ -35,5 +35,7 @@ Place the unzipped files in `data/` (not tracked by git).
 (steps: data prep -> fit -> simulate -> score)
 
 ## References
+1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
+2. 2. Weindel, G., Borst, J. P., & van Maanen, L. (2025). Decision-making components and times revealed by the single-trial electroencephalogram. eLife. <https://doi.org/10.7554/eLife.108049>
 - <https://elifesciences.org/articles/108049>
 - hmp package: <link>
