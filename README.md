@@ -3,8 +3,6 @@
 Course project. Generates synthetic EEG from a fitted HMP `EventModel`
 (HalfSine case) and scores it against real EEG data.
 
-# Predicting EEG Activity from Hidden Multivariate Pattern (HMP) Estimates
-
 ## Project Overview
 
 This project investigates how accurately a fitted Hidden Multivariate Pattern (HMP) model `EventModel` can reconstruct real electroencephalography (EEG) signals. Specifically, we examine whether the temporal and spatial information extracted by HMP can explain trial-to-trial variability in neural activity, and how different assumptions about the shape of neural events influence reconstruction performance.
