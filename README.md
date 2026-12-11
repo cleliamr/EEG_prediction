@@ -78,6 +78,16 @@ EEG_prediction/
 ```
 ## Preprocessing
 
+The project uses pre-epoched and pre-processed EEG recordings from the original HMP analysis, provided as participant-specific `.fif` files. 
+
+The existing epoched recordings are loaded using the HMP package (`hmp.io.read_mne_epochs`). During data loading, EEG channels are selected and the sampling frequency is set through the preprocessing arguments. The returned sampling frequency is 256 Hz.
+
+For the reconstruction analysis, pre-stimulus samples are removed, retaining only post-stimulus EEG activity. The analysis focuses on the interval between stimulus onset and the participant's response, excluding invalid samples outside the usable trial duration.
+
+No new band-pass filtering, notch filtering, or PCA-based dimensionality reduction is explicitly performed in the main reconstruction notebook. Instead, the analysis builds on the previously prepared EEG recordings and applies additional transformations required for HMP-based reconstruction and model evaluation.
+
+Please refer to the [official HMP documentaion on reading your own data](https://hmp.readthedocs.io/en/latest/notebooks/Data_loading.html?utm_source=chatgpt.com)
+
 ## Models
 
 We compare several approaches to reconstructing EEG signals from HMP estimates. Each model tests a different assumption about how the EEG signal can be represented, allowing us to assess the contribution of event timing, event shape, spatial maps, and stimulus-locked activity.
