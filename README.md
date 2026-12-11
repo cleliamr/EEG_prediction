@@ -35,13 +35,17 @@ This project requires Python and the HMP Python package.
 - Step 3. **Create and activate a virtual environment** (recommended).
 - Step 4. **Install HMP** by following the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
 
-- Commands to run:
-- ```bash
-- git clone https://github.com/gweindel/hmp.git
-- git switch devel  # Optional, bleeding edge version
+Commands to run:
+```bash
+# Clone the HMP repository
+git clone https://github.com/gweindel/hmp.git
 
-# Then move to the cloned repository and run:
-- pip install -e .
+# Switch to the development branch (optional)
+cd hmp
+git switch devel
+
+# Install HMP
+pip install -e .
 ```
 
 For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) and [official HMP GitHub repository](https://github.com/GWeindel/hmp).
