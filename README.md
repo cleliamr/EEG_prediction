@@ -78,11 +78,58 @@ EEG_prediction/
 ```
 ## Preprocessing
 
-## Model Selection
+## Models
+
+We compare several approaches to reconstructing EEG signals from HMP estimates. Each model tests a different assumption about how the EEG signal can be represented, allowing us to assess the contribution of event timing, event shape, spatial maps, and stimulus-locked activity.
+
+### 1. HMP 50 ms (Default)
+
+The baseline HMP reconstruction. Each of the four events is represented by a 50 ms half-sine waveform, scaled by its corresponding scalp map and placed at the event latency estimated by HMP. This provides the reference model for evaluating alternative event shapes.
+
+### 2. HMP Tuned Widths
+
+Uses cross-validation to select the optimal half-sine width separately for each event. The event shapes remain half-sines, but their durations can differ rather than being fixed at 50 ms.
+
+### 3. HMP Learned Shapes
+
+Uses cross-validation to select event-specific shapes from a set of candidate half-sines and data-driven shapes learned from the training EEG. This tests whether more flexible event shapes improve reconstruction compared with the default half-sine assumption.
+
+### 4. HMP Shapes + Ramps
+
+Extends the candidate shapes considered during cross-validation by including ramp-shaped patterns. These represent gradual increases in activity leading up to an event, allowing us to test whether ramp components improve the reconstruction.
+
+### 5. HMP Residual Learning
+
+Learns each event's shape from the residual EEG after subtracting the predicted contributions of the other events. This aims to isolate the contribution of individual events when estimating their temporal patterns.
+
+### 6. ERP + HMP
+
+Combines a stimulus-locked Event-Related Potential (ERP) baseline with HMP's trial-specific event predictions. The ERP captures activity shared across trials, while HMP models additional activity associated with the timing of individual events.
+
+### 7. HMP Shuffled Times (Control)
+
+Uses the same HMP model and event shapes, but assigns each trial event timings from another trial of the same participant. This control tests whether the original trial-specific HMP timings contribute meaningful information to EEG reconstruction.
+
+### 8. ERP Baseline
+
+Predicts each test trial using the participant's average stimulus-locked EEG response, calculated from the training trials. Unlike HMP, this model does not use trial-specific event timings. It provides a baseline for evaluating whether HMP captures information beyond the average EEG response.
+
+### 9. Least-Squares Maps
+
+Fits the spatial maps associated with each HMP event directly to the training EEG using least squares, rather than using the original HMP-derived maps. The fitted maps are shared across trials for each participant. We evaluate both versions with and without an additional intercept to account for constant signal offsets.
+
+### 10. HMP Learned Shapes + Least-Squares Maps
+
+Combines cross-validated event shapes with spatial maps fitted using least squares. We test this approach with all candidate half-sine widths and with widths restricted to below 300 ms, to examine whether more flexible spatial maps improve reconstruction without capturing overly slow background activity.
 
 
 ## Results
 (steps: data prep -> fit -> simulate -> score)
+
+## Authors and Contributions
+- Valeria Gonzalez Perez: clean noiseless data simulation, visualizations, README file, Report ()
+- Ella Aeby: Residual Learning YAY, Report (Methods)
+- Clelia Messin-Roizard: simulated data simulation, Report (Introduction)
 
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
