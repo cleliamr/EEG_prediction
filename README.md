@@ -57,16 +57,35 @@ Place the unzipped files in `data/` (not tracked by git).
 
 ## Project Structure
 
-# Preprocessing
+The project directory is organized as follows:
 
-# Model Selection
+```text
+EEG_prediction/
+├── helper_functions.py      # Data loading function and submission file creation
+├── Scoring.py               # Evaluation metrics for comparing reconstructed and real EEG signals
+├── accumulation_simulation.py # Simulation of evidence accumulation processes
+├── cross_validation.py  # Cross-validation for optimizing event-specific pattern widths
+├── cross_validation_shapes.py # Cross-validation to evaluate alternative event shapes
+├── eeg_utils.py  # Utility functions for EEG data processing and handling
+├── event_plots.py # Visualization of HMP events and event-specific results
+├── ramp_shapes.py # Alternative ramp-shaped event templates for HMP
+├── main_merged_all.ipynb # Full pipeline: real raw EEG data, preprocessing, model selection, predictions, scoring
+├── main_simulated_data.ipynb # Full pipeline: simulated data with realistic EEG noise, preprocessing, model selection, predictions, scoring
+├── main_simulated_noiseless_data.ipynb  # Full pipeline: simulated clean noiseless data, preprocessing, model selection, predictions, scoring
+├── requirements.txt       # Project dependencies
+└── README.md              # Project documentation
+
+```
+## Preprocessing
+
+## Model Selection
 
 
-# Results
+## Results
 (steps: data prep -> fit -> simulate -> score)
 
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
-2. 2. Weindel, G., Borst, J. P., & van Maanen, L. (2025). Decision-making components and times revealed by the single-trial electroencephalogram. eLife. <https://doi.org/10.7554/eLife.108049>
+2. Weindel, G., Borst, J. P., & van Maanen, L. (2025). Decision-making components and times revealed by the single-trial electroencephalogram. eLife. <https://doi.org/10.7554/eLife.108049>
 - <https://elifesciences.org/articles/108049>
 - hmp package: <link>
