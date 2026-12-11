@@ -157,4 +157,4 @@ Runtime may vary depending on system workload and available computational resour
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
 2. Weindel, G., Borst, J. P., & van Maanen, L. (2025). Decision-making components and times revealed by the single-trial electroencephalogram. eLife. <https://doi.org/10.7554/eLife.108049>
-3. HMP package: [GitHub Repository](https://github.com/GWeindel/hmp  & [latest API version](https://hmp.readthedocs.io/en/latest/) 
+3. HMP package: [GitHub Repository](https://github.com/GWeindel/hmp)  & [latest API version](https://hmp.readthedocs.io/en/latest/) 
