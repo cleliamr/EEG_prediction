@@ -35,6 +35,15 @@ This project requires Python and the HMP Python package.
 - Step 3. **Create and activate a virtual environment** (recommended).
 - Step 4. **Install HMP** by following the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
 
+- Commands to run:
+- ```bash
+- git clone https://github.com/gweindel/hmp.git
+- git switch devel  # Optional, bleeding edge version
+
+# Then move to the cloned repository and run:
+- pip install -e .
+```
+
 For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) and [official HMP GitHub repository](https://github.com/GWeindel/hmp).
 
 
@@ -42,10 +51,14 @@ For additional information about the HMP package, refer to the [official HMP web
 Source: <OSF link>, downloaded on <date>.
 Place the unzipped files in `data/` (not tracked by git).
 
-## Organization
+## Project Structure
+
+# Preprocessing
+
+# Model Selection
 
 
-## Reproducing the results
+# Results
 (steps: data prep -> fit -> simulate -> score)
 
 ## References
