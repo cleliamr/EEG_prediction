@@ -19,10 +19,19 @@ Reconstruction performance is evaluated on held-out EEG trials using complementa
 
 Overall, this project evaluates the predictive capabilities of HMP, tests the assumptions underlying its neural event representations, and investigates whether trial-specific event timing provides information about EEG activity beyond conventional trial-averaged approaches.
 
-## Setup
+## Setup and Installation
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+This project requires Python and the HMP Python package.
+
+Step 1. **Install [Python]** (https://www.python.org/) 
+Step 2. **Install [PIP]** (https://pip.pypa.io/en/stable/installation/), as it is used to install Python packages.
+Step 3. **Create and activate a virtual environment** (recommended).
+Step 4. **Install HMP** by following the [official HMP installation guide] (https://hmp.readthedocs.io/en/latest/installation.html ) 
+
+For additional information about the HMP package and its functionality, refer to the [official HMP wesbite](https://hmp.readthedocs.io/en/latest/) and [official HMP Github] (https://github.com/GWeindel/hmp).
 
 ## Data
 Source: <OSF link>, downloaded on <date>.
