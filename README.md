@@ -11,13 +11,17 @@ HMP is a multivariate method for identifying sequences of underlying neural even
 
 The objective of this project is to evaluate how much of the real EEG signal can be reconstructed using these HMP-derived estimates. We use the fitted HMP model to generate synthetic EEG by combining the estimated event timings and scalp topographies with temporal waveforms representing individual neural events. The initial reconstruction follows HMP's default assumption of 50 ms half-sine event shapes.
 
-We then investigate whether alternative event representations improve reconstruction accuracy. Using cross-validation, we optimise the duration of individual events and explore data-driven event shapes, including half-sines and accumulation ramps. Particular attention is given to the final event, which may reflect gradual decision-related activity rather than a short, transient neural response. We also investigate learning event shapes from residual EEG activity after accounting for other events.
+We then investigate whether alternative event representations improve reconstruction accuracy. Using cross-validation, we optimize the duration of individual events and explore data-driven event shapes, including half-sines and accumulation ramps. Particular attention is given to the final event, which may reflect gradual decision-related activity rather than a short, transient neural response. We also investigate learning event shapes from residual EEG activity after accounting for other events.
 
 To understand the contribution of HMP's trial-specific information, we compare the reconstructions against alternative approaches, including ERP-based predictions, shuffled event timings, and least-squares estimation of spatial maps. We additionally investigate combining ERP and HMP predictions to capture both stimulus-locked activity and trial-specific neural events.
 
-Reconstruction performance is evaluated on held-out EEG trials using complementary metrics, including pooled \(R^2\), event-specific \(R^2\), correlation, explained variance per trial, and grand-average performance.
+Reconstruction performance is evaluated on held-out EEG trials using complementary metrics, including pooled (R^2\), event-specific \(R^2\), correlation, explained variance per trial, and grand-average performance.
 
 Overall, this project evaluates the predictive capabilities of HMP, tests the assumptions underlying its neural event representations, and investigates whether trial-specific event timing provides information about EEG activity beyond conventional trial-averaged approaches.
+
+Main Research Question: How well can data from a fitted HMP model predict EEG data?
+Why it matters: It tests HMP's claim that it captures trial-to-trial variability that averaging (ERP) removes and tests if HMP modelling is realistic. By evaluating how accurately HMP reconstructs EEG signals, our findings can guide future improvements to the model and support its use in understanding cognitive processes involved in tasks, alongside traditional analyses of brain activity..
+
 
 ## Setup and Installation
 python -m venv .venv
