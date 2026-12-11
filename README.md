@@ -136,6 +136,19 @@ Combines cross-validated event shapes with spatial maps fitted using least squar
 ## Results
 (steps: data prep -> fit -> simulate -> score)
 
+## Findings
+
+## Runtime and Computational Requirements
+All experiments were conducted on an Apple Mac equipped with an M5 chip and 24 GB of unified memory.
+
+- Processor: Apple M5
+- Memory: 24 GB unified memory
+- GPU: Integrated Apple GPU
+
+Execution time: Approximately 2 hours for the complete notebook.
+
+Runtime may vary depending on system workload and available computational resources.
+
 ## Authors and Contributions
 - Valeria Gonzalez Perez: clean noiseless data simulation, visualizations, README file, Report ()
 - Ella Aeby: Residual Learning YAY, Report (Methods)
