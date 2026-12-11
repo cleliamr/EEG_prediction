@@ -61,19 +61,19 @@ The project directory is organized as follows:
 
 ```text
 EEG_prediction/
-├── helper_functions.py      # Data loading function and submission file creation
-├── Scoring.py               # Evaluation metrics for comparing reconstructed and real EEG signals
+├── helper_functions.py        # Data loading function and submission file creation
+├── Scoring.py                 # Evaluation metrics for comparing reconstructed and real EEG signals
 ├── accumulation_simulation.py # Simulation of evidence accumulation processes
-├── cross_validation.py  # Cross-validation for optimizing event-specific pattern widths
+├── cross_validation.py        # Cross-validation for optimizing event-specific pattern widths
 ├── cross_validation_shapes.py # Cross-validation to evaluate alternative event shapes
-├── eeg_utils.py  # Utility functions for EEG data processing and handling
-├── event_plots.py # Visualization of HMP events and event-specific results
-├── ramp_shapes.py # Alternative ramp-shaped event templates for HMP
-├── main_merged_all.ipynb # Full pipeline: real raw EEG data, preprocessing, model selection, predictions, scoring
-├── main_simulated_data.ipynb # Full pipeline: simulated data with realistic EEG noise, preprocessing, model selection, predictions, scoring
-├── main_simulated_noiseless_data.ipynb  # Full pipeline: simulated clean noiseless data, preprocessing, model selection, predictions, scoring
-├── requirements.txt       # Project dependencies
-└── README.md              # Project documentation
+├── eeg_utils.py               # Utility functions for EEG data processing and handling
+├── event_plots.py             # Visualization of HMP events and event-specific results
+├── ramp_shapes.py             # Alternative ramp-shaped event templates for HMP
+├── main_merged_all.ipynb      # Full pipeline on real raw EEG data (model selection, predictions, scoring)
+├── main_simulated_data.ipynb  # Full pipeline on simulated data with realistic EEG noise (model selection, predictions, scoring)
+├── main_simulated_noiseless_data.ipynb  # Full pipeline on simulated clean noiseless data (model selection, predictions, scoring)
+├── requirements.txt          # Project dependencies
+└── README.md                 # Project documentation
 
 ```
 ## Preprocessing
