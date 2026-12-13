@@ -1,4 +1,10 @@
-"""Plotting functions for HMP event analyses.
+"""event_plots.py
+==============
+
+Figures and per-participant scores used in the results section (event topographies,
+R2 around each event per participant), plus small helpers to save figures and tables.
+Unlike the CV diagnostic plots (in cross_validation_shapes.py), these are used to
+show results of the final models.
 
 Import from any notebook / script (the file only has to be in the same folder
 or on the Python path):
@@ -7,31 +13,44 @@ or on the Python path):
         plot_event_topographies,
         score_event_windows_by_participant,
         plot_event_r2,
+        erp_curve,
+        plot_erp,
+        plot_ls,
+        save_fig,
+        save_table,
     )
 
-Contents
+CONTENTS
 --------
+0. Helpers                    _event_label, _info_for_channels
 1. plot_event_topographies(weights, info)
        One scalp map per event, averaged over all participants and all trials.
-
 2. score_event_windows_by_participant(real_ds, pred_ds, times, half_width, ...)
        R2 around each event, per participant (trials pooled, electrodes averaged).
        Returns a DataArray (recording, event).
-
 3. plot_event_r2(scores)
        Heatmap of that DataArray: participants on y, events on x.
+4. erp_curve, plot_erp, plot_ls
+       Grand-average ERP of the real EEG vs a model's prediction (plot_erp also
+       gives the grand-average R2).
+5. save_fig(name, results_dir=...), save_table(df, name, results_dir=...)
+       Save a figure (.png/.pdf) or a DataFrame (.csv/.tex) in results_dir/figures/
+       or results_dir/tables/ (default results_dir: "results_simulated").
 """
+
+import os
 
 import numpy as np
 import xarray as xr
 import matplotlib.pyplot as plt
 import mne
 
-from Scoring import score_event_windows
+from scoring import score_event_windows, score, trial_cutoff
+from least_square import only, UV
 
 
 # =============================================================================
-# Helpers
+# 0. Helpers
 # =============================================================================
 def _event_label(k):
     return f"Event {int(k)}"
@@ -217,3 +236,85 @@ def plot_event_r2(scores, title=None, cmap="RdBu_r", vmin=None, vmax=None,
     if show:
         plt.show()
     return fig, ax
+
+
+# =============================================================================
+# 4. ERP plots: real vs predicted grand average
+# =============================================================================
+def erp_curve(ds, mask, n=200, scale=1.0):
+    """Grand-average ERP of the trials in `mask` over the first `n` samples, as (sample, channel).
+    `scale` multiplies the values (pass UV to get microvolts from data stored in volts)."""
+    return (ds["data"].where(mask).sel(sample=range(n))
+            .stack(trial=["epoch", "recording"]).mean("trial", skipna=True)
+            .transpose("sample", "channel").values * scale)
+
+
+def plot_erp(real_ds, pred_ds, mask=None, title_prefix="", pred_name="Shared-weights least squares",
+             min_frac=0.5, n=None, sfreq=None):
+    """Grand-average ERP of the trials in `mask`: real data (left) vs prediction (right),
+    with the grand-average R2 in the title.
+
+    Only the samples where at least `min_frac` of the trials are still running are shown
+    and scored (same rule as the 'R2 grand avg' score). mask=None: every trial with data.
+
+    Returns
+    -------
+    r2 : grand-average R2 on the shown samples.
+    n  : number of samples shown.
+    """
+    # Samples shown and scored: where at least `min_frac` of the trials are still running
+    if mask is None:                                   # no split: use every trial that has data
+        mask = real_ds["data"].notnull().any(["channel", "sample"])
+
+    if n is None:
+        n = trial_cutoff(real_ds, min_frac=min_frac, trial_mask=mask) + 1   # +1 includes the last kept sample
+    real_m, pred_m = only(real_ds, mask), only(pred_ds, mask)
+
+    # R2 computed here, with the same cutoff rule as the plot
+    r2 = float(score(real_m, pred_m, "r2", average_trial=True, average_participant=True,
+                     average_channel=True, min_trial_frac=min_frac))
+
+    fig, ax = plt.subplots(1, 2, figsize=(10, 2.5), sharey=True)
+    for a, ds, name in zip(ax, [real_m, pred_m], ["Real data", pred_name]):
+        erp = (ds["data"].sel(sample=range(n))
+                 .stack(trial=["epoch", "recording"])
+                 .mean("trial", skipna=True))
+        a.plot(erp.transpose("sample", "channel").values)
+        a.set_title(name)
+        a.set_xlabel("Sample")
+    ax[0].set_ylabel("µV")
+    dur = f" ({n * 1000 / sfreq:.0f} ms)" if sfreq else ""
+    fig.suptitle(f"{title_prefix}: ERP R² = {r2:.3f} | samples 0-{n - 1}{dur}")
+    plt.tight_layout()
+    return r2, n
+
+
+def plot_ls(sim, title, epoch_data, test_mask):
+    """Test-trial ERP in µV: real data (left) vs the simulation `sim` (right)."""
+    fig, ax = plt.subplots(1, 2, figsize=(10, 2), sharey=True)
+    ax[0].plot(erp_curve(epoch_data, test_mask, scale=UV)); ax[0].set_title("Real data (test trials)"); ax[0].set_ylabel("µV")
+    ax[1].plot(erp_curve(sim, test_mask, scale=UV)); ax[1].set_title(title, fontsize=9)
+    for a in ax: a.set_xlabel("Sample")
+    plt.tight_layout()
+
+
+# =============================================================================
+# 5. Saving figures and tables
+# =============================================================================
+def save_fig(name, fig=None, formats=("png", "pdf"), results_dir="results_simulated"):
+    """Save a figure (default: the current one) in results_dir/figures/ as .png and .pdf.
+    The folder is created if it does not exist."""
+    fig = fig or plt.gcf()
+    folder = os.path.join(results_dir, "figures")
+    os.makedirs(folder, exist_ok=True)
+    for ext in formats:
+        fig.savefig(os.path.join(folder, f"{name}.{ext}"), dpi=300, bbox_inches="tight")
+
+
+def save_table(df, name, index=True, results_dir="results_simulated"):
+    """Save a DataFrame in results_dir/tables/ as .csv and .tex.
+    The folder is created if it does not exist."""
+    folder = os.path.join(results_dir, "tables")
+    os.makedirs(folder, exist_ok=True)
+    df.to_csv(os.path.join(folder, f"{name}.csv"), index=index, float_format="%.4f")
+    df.to_latex(os.path.join(folder, f"{name}.tex"), index=index, float_format="%.3f")
