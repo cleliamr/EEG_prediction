@@ -80,6 +80,55 @@ pip install -e .
 For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) and [official HMP GitHub repository](https://github.com/GWeindel/hmp).
 
 
+
+## Setup and Requirements
+
+This project requires Python and the [HMP Python package](https://hmp.readthedocs.io/), along with the other dependencies listed in `requirements.txt`.
+
+### 1. Install Python and PIP
+
+- Install [Python](https://www.python.org/).
+- Ensure that PIP (Python's package installer) is available. See the [PIP installation guide](https://pip.pypa.io/en/stable/installation/) if needed.
+
+### 2. Create and activate a virtual environment (recommended)
+
+**Mac/Linux:**
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+**Windows:**
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+### 3. Install project dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Install HMP
+
+Follow the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
+
+Alternatively, install HMP directly from its GitHub repository:
+
+```bash
+git clone https://github.com/gweindel/hmp.git
+cd hmp
+
+# Switch to the development branch (optional)
+git switch devel
+
+# Install HMP
+pip install -e .
+```
+
+
+
 ## Data Availability
 
 The data can be found on the associated [OSF](https://osf.io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at (Weindel, 2025)[\[2\]](#references)
