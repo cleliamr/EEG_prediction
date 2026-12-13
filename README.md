@@ -52,11 +52,10 @@ For additional information about the HMP package, refer to the [official HMP web
 
 
 ## Data Availability
-Source: <OSF link>, downloaded on <date>.
-Place the unzipped files in `data/` (not tracked by git).
 
-The data can be found on the associated [OSF](https://osf.
-io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at Weindel, 2025)
+The data can be found on the associated [OSF](https://osf.io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at Weindel, 2025)
+
+Place the unzipped files in `data/` (not tracked by git).
 
 ### Dataset
 
