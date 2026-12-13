@@ -45,8 +45,8 @@ import xarray as xr
 import matplotlib.pyplot as plt
 import mne
 
-from scoring import score_event_windows, score, trial_cutoff
-from least_square import only, UV
+from Scoring import score_event_windows, score, trial_cutoff
+from Least_square import only, UV
 
 
 # =============================================================================

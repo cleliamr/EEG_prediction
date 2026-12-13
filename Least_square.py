@@ -57,7 +57,7 @@ import numpy as np
 import xarray as xr
 
 from helper_functions import simulate_from_hmpfit
-from scoring import split_trials
+from Scoring import split_trials
 
 
 UV = 1e6  # volts -> microvolts

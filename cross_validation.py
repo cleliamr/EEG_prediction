@@ -99,7 +99,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from scoring import per_channel
+from Scoring import per_channel
 from helper_functions import EvidenceAccumulation
 
 UV = 1e6  # volts -> microvolts
