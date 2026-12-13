@@ -87,8 +87,8 @@ This project requires Python and the [HMP Python package](https://hmp.readthedoc
 
 ### 1. Install Python and PIP
 
-- Install [Python](https://www.python.org/).
-- Ensure that PIP (Python's package installer) is available. See the [PIP installation guide](https://pip.pypa.io/en/stable/installation/) if needed.
+- Install [Python](https://www.python.org/)
+- Install [PIP](https://pip.pypa.io/en/stable/installation/) 
 
 ### 2. Create and activate a virtual environment (recommended)
 
@@ -114,7 +114,7 @@ pip install -r requirements.txt
 
 Follow the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
 
-Alternatively, install HMP directly from its GitHub repository:
+Alternatively, install HMP directly from the [official HMP GitHub repository](https://github.com/GWeindel/hmp):
 
 ```bash
 git clone https://github.com/gweindel/hmp.git
@@ -127,7 +127,7 @@ git switch devel
 pip install -e .
 ```
 
-
+For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) 
 
 ## Data Availability
 
