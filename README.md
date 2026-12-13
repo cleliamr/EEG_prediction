@@ -1,6 +1,6 @@
 # HMP prediction: simulating and scoring EEG from a fitted HMP model
 
-Course project. Generates synthetic EEG from a fitted HMP `EventModel`
+EPFL CS-433 Course ML project. Generates synthetic EEG from a fitted HMP `EventModel`
 (HalfSine case) and scores it against real EEG data.
 
 ## Project Overview
@@ -51,9 +51,19 @@ pip install -e .
 For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) and [official HMP GitHub repository](https://github.com/GWeindel/hmp).
 
 
-## Data
+## Data Availability
 Source: <OSF link>, downloaded on <date>.
 Place the unzipped files in `data/` (not tracked by git).
+
+The data can be found on the associated [OSF](https://osf.
+io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at Weindel, 2025)
+
+### Dataset
+
+| Authors | Year | Dataset title | Dataset URL | Database and identifier |
+|:---|:---:|:---|:---|:---|
+| Weindel G, Borst JP, van Maanen L | 2025 | Decision-making components and times revealed by the single-trial electroencephalogram | [OSF Repository](https://osf.io/j6xuv) | Open Science Framework (OSF), j6xuv |
+
 
 ## Project Structure
 
