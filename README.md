@@ -113,9 +113,10 @@ The project uses pre-epoched and pre-processed EEG recordings from the original 
 
 The existing epoched recordings are loaded using the HMP package (`hmp.io.read_mne_epochs`). During data loading, EEG channels are selected and the sampling frequency is set through the preprocessing arguments. We decimated the data to a sampling frequency of 256 Hz.
 
+No new band-pass filtering, notch filtering, or PCA-based dimensionality reduction is explicitly performed in the main reconstruction notebook. Instead, the analysis builds on the previously prepared EEG recordings and applies additional transformations required for HMP-based reconstruction and model evaluation. 
+
 For the reconstruction analysis, all 32 scalp electrodes are kept, pre-stimulus and trials rejected by HMP samples are removed, retaining only post-stimulus EEG activity. The analysis focuses on the interval between stimulus onset and the participant's response, excluding invalid samples outside the usable trial duration. The latency of each event in each trial was taken as its most probable sample. The epochs were already baseline-corrected (a second correction changed every score by at most 0.004). 
 
-No new band-pass filtering, notch filtering, or PCA-based dimensionality reduction is explicitly performed in the main reconstruction notebook. Instead, the analysis builds on the previously prepared EEG recordings and applies additional transformations required for HMP-based reconstruction and model evaluation. 
 
 Please refer to the [official HMP documentaion on reading your own data](https://hmp.readthedocs.io/en/latest/notebooks/Data_loading.html?utm_source=chatgpt.com)
 
