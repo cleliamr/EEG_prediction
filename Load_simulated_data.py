@@ -1,4 +1,7 @@
-"""Load the simulated dataset and prepare it for our pipeline.
+"""Load_simulated_data.py
+======================
+
+Load the simulated dataset and prepare it for our pipeline.
 
 The simulation (see tutorial-1 and `simulations.simulate`) writes two files:
     <name>_raw.fif                        continuous EEG (events + noise)

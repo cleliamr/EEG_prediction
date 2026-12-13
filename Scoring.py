@@ -1,10 +1,50 @@
+"""
+Scoring.py
+==========
+
+Scores a reconstruction of the EEG (from any model: HMP simulation, least squares, ERP...) against the real EEG.
+
+All inputs are xarray Datasets with a 'data' variable and dims
+(recording(=participant), epoch(=trial), channel(=electrode), sample), as returned by
+`hmp.io.read_mne_epochs` and `simulate_from_hmpfit`. Samples after the RT are NaN.
+
+Metrics use sklearn.metrics where a function exists (r2_score, explained_variance_score,
+mean_squared_error, mean_absolute_error). The Pearson correlation is computed with numpy.
+
+
+Contents
+--------
+0. Train / test split:
+   split_trials        : chooses the test trials (or test participants).
+
+1. Metrics:
+   pearson             : Pearson correlation per electrode as in sklearn.
+   per_channel         : applies a metric to one block (channel x sample), one value per electrode.
+
+2. Explained variance on point arrays (CV tuner predictions):
+   explained_variance_per_channel : 1 - Var(Y - P) / Var(Y) per electrode.
+   ev_per_trial        : explained variance of each test trial, mean over electrodes.
+
+3. Averaging the signals:
+   average_signals     : averages the signals over trials and/or participants.
+
+4. Scores on trials, participant ERPs or the grand average:
+   score               : averages the signals as requested, then scores each electrode.
+
+5. Scores with pooled trials and around each event:
+   pooled_score        : score with all trials pooled into one signal per electrode.
+   event_windows       : mask of the samples around each event, in every trial.
+   score_event_windows : score the prediction only around each event.
+
+6. Summary:
+   report_result     : the same set of scores (pooled R2 and correlation, EV per trial,
+                       grand-average scores, optional event windows) used to compare the models.
+   make_add_result   : returns add_result(name, sim), which scores a model with
+                       report_result and stores it in the results table.
+
+"""
 import numpy as np
 import pandas as pd
-from mne import compute_covariance, cov, read_epochs, filter
-from scipy.signal import lfilter
-import gc
-import os
-##
 import xarray as xr
 from sklearn.metrics import (
     r2_score,
@@ -13,26 +53,55 @@ from sklearn.metrics import (
     mean_absolute_error,
 )
 
+# =============================================================================
+# 0. Train/test split
+# =============================================================================
+def split_trials(epoch_data, test_frac=0.2, seed=0, by="trial"):
+    """Choose which trials are held out for testing.
+
+    Parameters
+    ----------
+    test_frac : fraction of trials (or participants) used for testing.
+    seed      : random seed, so the split is reproducible.
+    by        : "trial"       -> random trials, mixed across participants.
+                                 Easy, but trials of one participant are
+                                 correlated, so the score is a bit optimistic.
+                "participant" -> whole participants are held out.
+                                 Stricter (tests generalisation to new people),
+                                 but needs several participants.
+
+    Returns
+    -------
+    Boolean DataArray (recording, epoch): True = test trial, False = train trial.
+    Cells that hold no data (rejected trials) are also assigned; they are NaN
+    and therefore ignored later.
+    """
+    rng = np.random.default_rng(seed)
+    n_rec = epoch_data.sizes["recording"]
+    n_ep = epoch_data.sizes["epoch"]
+
+    if by == "participant":
+        n_test = max(1, int(round(test_frac * n_rec)))
+        test_rec = rng.choice(n_rec, n_test, replace=False)
+        m = np.zeros((n_rec, n_ep), dtype=bool)
+        m[test_rec, :] = True
+    elif by == "trial":
+        m = rng.random((n_rec, n_ep)) < test_frac
+    else:
+        raise ValueError("by must be 'trial' or 'participant'")
+
+    return xr.DataArray(
+        m,
+        dims=("recording", "epoch"),
+        coords={"recording": epoch_data.recording, "epoch": epoch_data.epoch},
+    )
 
 
-"""Scoring synthetic EEG (from a fitted HMP model) against real EEG.
-
-Main entry point: `score_all(epoch_data, simulated, rt_samples)`.
-Both inputs are xarray Datasets with a 'data' variable and dims
-(recording(=participant), epoch(=trial), channel(=electrode), sample), as returned by
-`hmp.io.read_mne_epochs` and `simulate_from_hmpfit`.
-
-Metrics use sklearn.metrics where a function exists
-(r2_score, explained_variance_score, mean_squared_error, mean_absolute_error).
-sklearn has no Pearson correlation, so that one is computed with numpy.
-"""
-
-
-# ====================================================================================
-# 1. METRICS FOR ONE BLOCK OF EEG (channel x sample) -> ONE VALUE PER ELECTRODE
-# ====================================================================================
+# =============================================================================
+# 1. Metrics for one block of EEG (channel x sample): one value per electrode
+# =============================================================================
 def pearson(y_true, y_pred, multioutput="raw_values"):
-    """Pearson correlation per column, with the same signature as sklearn metrics.
+    """Pearson correlation per column as in sklearn metrics.
 
     # sklearn's `multioutput` option: what to return when there are several outputs
     # (here, several electrodes = several columns)
@@ -42,7 +111,7 @@ def pearson(y_true, y_pred, multioutput="raw_values"):
     #                                      (only for r2_score and explained_variance_score)
     #   "raw_values"                    -> one score per electrode: array of shape (n_electrodes,)
     #
-    # Use "raw_values" so the score is computed per electrode; averaging over
+    # Use "raw_values" so the score is computed per electrode. Averaging over
     # electrodes is done afterwards, only if requested (by_channel=False in aggregate).
 
     y_true, y_pred : arrays of shape (n_samples, n_channels).
@@ -82,9 +151,34 @@ def per_channel(y, yhat, metric):
     return METRICS[metric](y[:, keep].T, yhat[:, keep].T, multioutput="raw_values")
 
 
-# -----------------------------------------------------------------------------
-# 2. Averaging the signals
-# -----------------------------------------------------------------------------
+# =============================================================================
+# 2. Explained variance on point arrays (predictions of the CV tuners)
+# =============================================================================
+# Same metric as "explained_variance" above (1 - Var(y - yhat) / Var(y), per electrode),
+# but on numpy arrays of points (n_samples, n_channels), as returned by the CV tuners
+# (tuner.Y, predictions, tuner.ri / tuner.ei), so they need no conversion to a Dataset.
+# Used in the drift check and in the trial-by-trial paired test HMP vs ERP.
+
+def explained_variance_per_channel(Y, P):
+    """1 - Var(Y - P) / Var(Y), per electrode: like R2 but ignores a constant offset.
+    Y, P of shape (n_samples, n_channels)."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return 1 - (Y - P).var(axis=0) / Y.var(axis=0)
+
+
+def ev_per_trial(Y, P, ri, ei):
+    """Explained variance of each test trial (mean over electrodes), as a Series indexed
+    by (recording, epoch). ri, ei: recording and epoch index of every row of Y and P."""
+    out = {}
+    for r, e in set(zip(ri, ei)):
+        m = (ri == r) & (ei == e)
+        out[(r, e)] = np.nanmean(explained_variance_per_channel(Y[m], P[m]))
+    return pd.Series(out)
+
+
+# =============================================================================
+# 3. Averaging the signals
+# =============================================================================
 def average_signals(da, average_trial=False, average_participant=False):
     """Average an EEG DataArray (recording, epoch, channel, sample) over trials
     and/or participants. NaNs (rejected trials, samples after the RT) are skipped."""
@@ -99,9 +193,9 @@ def average_signals(da, average_trial=False, average_participant=False):
     return da
 
 
-# -----------------------------------------------------------------------------
-# 3. Score
-# -----------------------------------------------------------------------------
+# =============================================================================
+# 4. Scores on trials, participant ERPs or the grand average
+# =============================================================================
 def score(real_ds, pred_ds, metric="r2",
           average_trial=False, average_participant=False, average_channel=False,
           agg="mean", min_trial_frac=0.5):
@@ -117,7 +211,7 @@ def score(real_ds, pred_ds, metric="r2",
     | 2b   | True          | True                | False           | How well is the grand-average ERP predicted?        | (channel,)                   |
     | 3    | True          | True                | True            | One summary number for the grand-average ERP        | scalar                       |
 
-    Averaging is done on the SIGNALS (real and predicted) before scoring;
+    Averaging is done on the SIGNALS (real and predicted) before scoring,
     `average_channel` instead averages the electrode SCORES at the end.
 
     Parameters
@@ -200,7 +294,6 @@ def score(real_ds, pred_ds, metric="r2",
     return scores
 
 
-# keep only the samples where at least `min_trial_frac` of the scored trials are still running
 def trial_cutoff(real_ds, min_frac=0.5, trial_mask=None):
     """Last sample at which at least `min_frac` of the trials are still running."""
     ok = real_ds["data"].notnull().all("channel")                  # (recording, epoch, sample)
@@ -210,74 +303,16 @@ def trial_cutoff(real_ds, min_frac=0.5, trial_mask=None):
     n_total = ok.any("sample").sum(["recording", "epoch"])
     return int(running.sample.where(running >= min_frac * n_total).max())
 
-# Test/Train split
-
-def split_trials(epoch_data, test_frac=0.2, seed=0, by="trial"):
-    """Choose which trials are held out for testing.
-
-    Parameters
-    ----------
-    test_frac : fraction of trials (or participants) used for testing.
-    seed      : random seed, so the split is reproducible.
-    by        : "trial"       -> random trials, mixed across participants.
-                                 Easy, but trials of one participant are
-                                 correlated, so the score is a bit optimistic.
-                "participant" -> whole participants are held out.
-                                 Stricter (tests generalisation to new people),
-                                 but needs several participants.
-
-    Returns
-    -------
-    Boolean DataArray (recording, epoch): True = test trial, False = train trial.
-    Cells that hold no data (rejected trials) are also assigned; they are NaN
-    and therefore ignored later.
-    """
-    rng = np.random.default_rng(seed)
-    n_rec = epoch_data.sizes["recording"]
-    n_ep = epoch_data.sizes["epoch"]
-
-    if by == "participant":
-        n_test = max(1, int(round(test_frac * n_rec)))
-        test_rec = rng.choice(n_rec, n_test, replace=False)
-        m = np.zeros((n_rec, n_ep), dtype=bool)
-        m[test_rec, :] = True
-    elif by == "trial":
-        m = rng.random((n_rec, n_ep)) < test_frac
-    else:
-        raise ValueError("by must be 'trial' or 'participant'")
-
-    return xr.DataArray(
-        m,
-        dims=("recording", "epoch"),
-        coords={"recording": epoch_data.recording, "epoch": epoch_data.epoch},
-    )
-
-
-"""Score the prediction around each event (window scoring).
-
-THE IDEA
---------
-For each event, keep only the samples in a short window around the event time
-(in every trial) and score the prediction on those samples:
-
-    "How well is the EEG reproduced where this event happens?"
-
-Three things are needed: the real EEG, the prediction (from any model, in
-the same unit as the real EEG) and the event times.
-
-By default (`pooled=True`) the windows of all selected trials are pooled into one
-long signal per electrode before scoring. A window is only ~13 samples long, so
-scoring it in every single trial would be very noisy.
-
-NOTE: R2 is centred on the window, i.e. the baseline is the mean of the window
-samples. The score therefore measures how well the shape and amplitude inside
-the window are reproduced, and it is not comparable with a score on full trials.
-"""
-
 
 # =============================================================================
-# 1. Score with all trials pooled into one signal per electrode
+# 5. Scores with pooled trials and around each event
 # =============================================================================
+# For each event, only the samples within +-half_width of the event are scored,
+# with the windows of all trials pooled into one signal per electrode.
+# NOTE: R2 in a window is centred on the mean of the window samples, so it measures
+# the shape and amplitude inside the window and is not comparable with a full-trial R2.
+
+# --- 5.1 Score with all trials pooled into one signal per electrode ---
 def pooled_score(real_ds, pred_ds, metric="r2"):
     """Score with all trials pooled into one long signal per electrode.
 
@@ -302,9 +337,7 @@ def pooled_score(real_ds, pred_ds, metric="r2"):
     return xr.DataArray(out, dims="channel", coords={"channel": y.channel.values})
 
 
-# =============================================================================
-# 2. The window around each event
-# =============================================================================
+# --- 5.2 The window around each event ---
 def event_windows(real_ds, times, half_width):
     """Boolean mask of the samples around each event, for every trial.
 
@@ -319,8 +352,8 @@ def event_windows(real_ds, times, half_width):
     times      : DataArray from hmp.utils.event_times(..., add_rt=True): one row
                  per trial, one column per event, the LAST column is the RT.
                  It must carry `recording` and `epoch` coordinates on its trial axis.
-    half_width : half the window, in samples (e.g. 6 -> 13 samples = 52 ms at
-                 250 Hz, about the width of a 50 ms half-sine).
+    half_width : half the window, in samples (e.g. 6 -> 13 samples = 51 ms at
+                 256 Hz, about the width of a 50 ms half-sine).
 
     Returns
     -------
@@ -351,9 +384,7 @@ def event_windows(real_ds, times, half_width):
     )
 
 
-# =============================================================================
-# 3. Score each event
-# =============================================================================
+# --- 5.3 Score each event ---
 def score_event_windows(real_ds, pred_ds, times, half_width, metric="r2",
                         trial_mask=None, pooled=True, **score_kwargs):
     """Score the prediction only around each event.
@@ -392,6 +423,9 @@ def score_event_windows(real_ds, pred_ds, times, half_width, metric="r2",
     return xr.concat(results, dim="event").assign_coords(event=windows.event.values)
 
 
+# =============================================================================
+# 6. Summary: the same scores for every model
+# =============================================================================
 def report_result(real_ds, pred_ds, trial_mask=None, min_trial_frac=0.5,
                 times=None, half_width=None):
     """The same scores for any model, on the same trials (e.g. the test trials).
@@ -432,3 +466,17 @@ def report_result(real_ds, pred_ds, trial_mask=None, min_trial_frac=0.5,
 
 
 
+def make_add_result(epoch_data, times, hw, test_mask, results):
+    """Return `add_result(name, sim, mask=None, real=None)`, bound to this notebook's objects.
+
+    add_result scores `sim` against the real EEG with `report_result`, stores the output in
+    `results[name]` and returns it as a Series. Defaults: real = epoch_data, mask = test_mask,
+    so every model is scored with the same half-width `hw` and the same event times.
+    """
+    def add_result(name, sim, mask=None, real=None):
+        real_ = epoch_data if real is None else real
+        mask_ = test_mask if mask is None else mask
+        card = report_result(real_, sim, mask_, times=times, half_width=hw)
+        results[name] = card
+        return pd.Series(card).round(4)
+    return add_result

@@ -1,4 +1,7 @@
-"""Least-squares fit of event maps for HMP-based EEG prediction.
+"""Least_square.py
+================
+
+Least-squares fit of the event scalp maps for HMP-based EEG prediction.
 
 HMP says that the EEG of one trial is a sum of short "bumps" (half-sines), one
 per event, each placed at the event's estimated time. Each bump is spread over
@@ -22,7 +25,19 @@ electrode), shared by all trials of that participant:
     4. Predict the EEG of all trials.
     5. Score the prediction on the held-out test trials.
 
-MAIN ENTRY POINT:  run_least_squares_participants(..., fit_intercept=True/False)
+This file is used for the least-squares models with FIXED templates (e.g. the
+50 ms half-sine, with or without intercept). Least squares combined with learned
+shapes is done in cross_validation_shapes.py (EventShapeCV(..., maps="lstsq")).
+
+CONTENTS
+--------
+1. Event bumps           event_traces
+2. Least-squares fit     fit_weights, fit_weights_per_participant
+3. Prediction            predict_least_square, only (keep the test trials only)
+4. Main entry point      run_least_squares_participants
+5. Notebook helpers      add_train_intercept, level_check
+
+Function called to run model:  run_least_squares_participants(..., fit_intercept=True/False)
 
 EXPECTED INPUT FORMAT
 ---------------------
@@ -42,14 +57,15 @@ import numpy as np
 import xarray as xr
 
 from helper_functions import simulate_from_hmpfit
-from Scoring import split_trials
+from scoring import split_trials
+
 
 UV = 1e6  # volts -> microvolts
 
 
-# ----------------------------------------------------------------------
-# Build the bump of each event, for every trial
-# ----------------------------------------------------------------------
+# =============================================================================
+# 1. Event bumps: T_e(t) for every event and every trial
+# =============================================================================
 def event_traces(epoch_data, weights, times, template_dict):
     """Return T_e(t) for every event and every trial.
 
@@ -77,9 +93,9 @@ def event_traces(epoch_data, weights, times, template_dict):
     return out.assign_coords(event=np.arange(len(traces)))
 
 
-# ----------------------------------------------------------------------
-# Fit: ordinary least squares
-# ----------------------------------------------------------------------
+# =============================================================================
+# 2. Least-squares fit of the maps (training trials only)
+# =============================================================================
 def fit_weights(real_uv, traces, train_mask, fit_intercept=True):
     """Find the weights W[event, channel] (and optionally an intercept b[channel])
     that best explain the training EEG.
@@ -143,9 +159,9 @@ def fit_weights_per_participant(real_uv, traces, train_mask, fit_intercept=True)
     return W, b
 
 
-# ----------------------------------------------------------------------
-# Predict
-# ----------------------------------------------------------------------
+# =============================================================================
+# 3. Prediction and trial selection
+# =============================================================================
 def predict_least_square(traces, W, b=None):
     """Predicted EEG = sum over events of W[e, c] * T_e(t) (+ b[c]), for ALL trials.
 
@@ -169,9 +185,9 @@ def only(ds, mask):
     return out
 
 
-# ----------------------------------------------------------------------
-# Main entry point: one map per participant and event
-# ----------------------------------------------------------------------
+# =============================================================================
+# 4. Main entry point: one map per participant and event
+# =============================================================================
 def run_least_squares_participants(epoch_data, weights, times, template_dict,
                                    test_frac=0.2, seed=0, by="trial",
                                    fit_intercept=True):
@@ -211,77 +227,26 @@ def run_least_squares_participants(epoch_data, weights, times, template_dict,
     return {"W": W, "b": b, "pred_uv": pred_uv, "real_uv": real_uv, "test_mask": test_mask}
 
 
-# ----------------------------------------------------------------------
-# UPPER BOUND: separate weights for every trial (in-sample, Appendix A)
-# ----------------------------------------------------------------------
-def fit_per_trial(real_uv, traces, min_points=None, fit_intercept=True):
-    """Fit separate weights W[event, channel] for EACH trial, on that trial only.
 
-    Same model as above, but solved independently for every trial with that
-    trial's own EEG. The weights therefore see the data they are supposed to
-    predict: this is NOT a prediction but an IN-SAMPLE UPPER BOUND on what the
-    chosen templates and event times can explain if the topographies were
-    perfectly tuned to each trial.
-
-    Caveat: each trial has n_events * n_channels free weights (e.g. 4 * 32 = 128)
-    fitted to one noisy trial, so part of the score is noise being fitted
-    (see `noise_floor`).
-
-    Parameters
-    ----------
-    min_points : minimum number of valid samples to fit a trial (default: number
-                 of free parameters per electrode).
-    fit_intercept : fit a constant per trial and electrode too. Included in the
-                 returned prediction but not in W.
-
-    Returns
-    -------
-    W       : DataArray (recording, epoch, event, channel), NaN for skipped trials.
-    pred_ds : Dataset 'data' (recording, epoch, channel, sample), NaN where the
-              real data is NaN or the trial was skipped.
-    """
-    Y = real_uv["data"].transpose("recording", "epoch", "sample", "channel").values
-    X = traces.transpose("recording", "epoch", "sample", "event").values
-    n_rec, n_ep, n_s, n_ch = Y.shape
-    n_ev = X.shape[-1]
-    if min_points is None:
-        min_points = n_ev + int(fit_intercept)
-
-    W = np.full((n_rec, n_ep, n_ev, n_ch), np.nan)
-    pred = np.full_like(Y, np.nan)
-
-    for r in range(n_rec):                       # each participant
-        for e in range(n_ep):                    # each trial
-            valid = ~np.isnan(Y[r, e]).any(axis=-1) & ~np.isnan(X[r, e]).any(axis=-1)
-            if valid.sum() < min_points:
-                continue                         # unused trial, or too short to fit
-            Xi, Yi = X[r, e][valid], Y[r, e][valid]
-            if fit_intercept:
-                Xi = np.column_stack([Xi, np.ones(len(Xi))])
-            Wi, *_ = np.linalg.lstsq(Xi, Yi, rcond=None)
-            W[r, e] = Wi[:n_ev]
-            pred[r, e][valid] = Xi @ Wi
-
-    W = xr.DataArray(
-        W, dims=("recording", "epoch", "event", "channel"),
-        coords={"recording": real_uv.recording, "epoch": real_uv.epoch,
-                "event": traces.event, "channel": real_uv.channel},
-    )
-    pred_ds = xr.Dataset({"data": xr.DataArray(
-        pred, dims=("recording", "epoch", "sample", "channel"),
-        coords={"recording": real_uv.recording, "epoch": real_uv.epoch,
-                "sample": real_uv.sample, "channel": real_uv.channel},
-    ).transpose("recording", "epoch", "channel", "sample")})
-    return W, pred_ds
+# =============================================================================
+# 5. Notebook helpers: level left over, and the same intercept for any model
+# =============================================================================
+def add_train_intercept(real_ds, sim_ds, test_mask):
+    """Add the per-participant, per-electrode constant that minimises the squared
+    error on the TRAINING trials (what the LS intercept does)."""
+    resid = (real_ds["data"] - sim_ds["data"]).where(~test_mask)
+    b = resid.mean(["epoch", "sample"], skipna=True)        # (recording, channel)
+    out = sim_ds.copy()
+    out["data"] = sim_ds["data"] + b
+    return out
 
 
-def noise_floor(real_uv, n_events):
-    """Rough R2 that fitting n_events regressors to pure noise would give.
-
-    For k free regressors on n samples of noise the expected in-sample R2 is
-    about k / (n - 1) (centering removes one dimension). Returned per trial
-    (recording, epoch). If the per-trial upper bound is close to this value,
-    the fit is mostly overfitting noise.
-    """
-    n_valid = real_uv["data"].notnull().any("channel").sum("sample")
-    return n_events / (n_valid - 1).where(n_valid > 1)
+def level_check(o, title):
+    """Mean residual (real - prediction) per participant and electrode on the TRAINING trials, in µV.
+    `o` is the dict returned by run_least_squares_participants. Prints it next to the level of the signal."""
+    resid = (o["real_uv"]["data"] - o["pred_uv"]["data"]).where(~o["test_mask"])
+    level = resid.mean(["epoch", "sample"], skipna=True)                       # (recording, channel), µV
+    real_level = o["real_uv"]["data"].where(~o["test_mask"]).mean(["epoch", "sample"], skipna=True)
+    print(f"{title}: median |mean residual| = {float(abs(level).median()):.2f} µV"
+          f" | median |mean signal| = {float(abs(real_level).median()):.2f} µV")
+    return level
