@@ -28,6 +28,35 @@ python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
+
+## Setup and Requirements
+
+### 1. Clone the repository
+```bash
+git clone <repository-url>
+cd <repository-name>
+```
+
+### 2. Create and activate a virtual environment
+
+**Mac/Linux:**
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+**Windows:**
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+### 3. Install dependencies
+```bash
+pip install -r requirements.txt
+```
+
+
 This project requires Python and the HMP Python package.
 
 - Step 1. **Install [Python](https://www.python.org/).**
@@ -53,7 +82,7 @@ For additional information about the HMP package, refer to the [official HMP web
 
 ## Data Availability
 
-The data can be found on the associated [OSF](https://osf.io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at Weindel, 2025)
+The data can be found on the associated [OSF](https://osf.io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at (Weindel, 2025)[\[2\]](#references)
 
 Place the unzipped files in `data/` (not tracked by git).
 
