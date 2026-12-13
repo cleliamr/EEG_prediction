@@ -1411,7 +1411,7 @@ def accumulation_shape(drift_rate, n_sim=2000, time_steps=3000, noise_std=0.1,
 
 def compare_shapes(templates, sfreq, chosen=None, hs_widths=range(20, 601, 10),
                    drift_rates=(0.0, 0.005, 0.01, 0.02), noise_stds=(0.1, 0.05, 0.03, 0.02, 0.01),
-                   plot=True):
+                   plot=True,save_as=None):
     """Compare each learned shape with a half-sine and with an evidence-accumulation ramp.
 
     For every event, two reference shapes are fitted to the learned one, both placed
@@ -1501,6 +1501,10 @@ def compare_shapes(templates, sfreq, chosen=None, hs_widths=range(20, 601, 10),
             ax.legend(fontsize=7)
         np.atleast_1d(axes)[0].set_ylabel("shape")
         plt.tight_layout()
+
+        if save_as:
+            fig.savefig(f"{save_as}.png", dpi=300, bbox_inches="tight")
+            fig.savefig(f"{save_as}.pdf", bbox_inches="tight")
         plt.show()
     return pd.DataFrame(rows).set_index("event").round(3)
 
