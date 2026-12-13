@@ -24,66 +24,8 @@ Overall, this project evaluates the predictive capabilities of HMP, tests the as
 
 
 ## Setup and Installation
-python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
 
-
-## Setup and Requirements
-
-### 1. Clone the repository
-```bash
-git clone <repository-url>
-cd <repository-name>
-```
-
-### 2. Create and activate a virtual environment
-
-**Mac/Linux:**
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-**Windows:**
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-```
-
-### 3. Install dependencies
-```bash
-pip install -r requirements.txt
-```
-
-
-This project requires Python and the HMP Python package.
-
-- Step 1. **Install [Python](https://www.python.org/).**
-- Step 2. **Install [PIP](https://pip.pypa.io/en/stable/installation/)**, as it is used to install Python packages.
-- Step 3. **Create and activate a virtual environment** (recommended).
-- Step 4. **Install HMP** by following the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
-
-Commands to run:
-```bash
-# Clone the HMP repository
-git clone https://github.com/gweindel/hmp.git
-
-# Switch to the development branch (optional)
-cd hmp
-git switch devel
-
-# Install HMP
-pip install -e .
-```
-
-For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) and [official HMP GitHub repository](https://github.com/GWeindel/hmp).
-
-
-
-## Setup and Requirements
-
-This project requires Python and the [HMP Python package](https://hmp.readthedocs.io/), along with the other dependencies listed in `requirements.txt`.
+This project requires [Python](https://www.python.org/) and the [HMP Python package](https://hmp.readthedocs.io/), along with the other dependencies listed in `requirements.txt`.
 
 ### 1. Install Python and PIP
 
