@@ -169,7 +169,7 @@ Combines cross-validated event shapes with spatial maps fitted using least squar
 
 
 ## Results
-The results were obtained using the following pipeline: **data preparation → HMP model fitting → EEG signal reconstruction → quantitative evaluation.**
+The results were obtained using the following pipeline: **data preparation → model fitting and parameter estimation → EEG signal reconstruction → scoring.**
 
 | Model | R² pooled | Corr pooled | EV per trial | R² grand avg | EV grand avg | Corr grand avg | R² window ev0 | R² window ev1 | R² window ev2 | R² window ev3 |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
