@@ -259,7 +259,7 @@ Execution time: Approximately 5 hours for the complete notebook.
 Runtime may vary depending on system workload and available computational resources. For systems with limited computational power, we recommend executing the analysis on a computing cluster.
 
 ## Authors and Contributions
-- Valeria Gonzalez Perez: pre-processing, simulated ground-truth EEG, Models (default), visualizations, README file, Report (Abstract, Conclusion, Ethical Risks, References)
+- Valeria Gonzalez Perez: pre-processing, synthetic ground-truth EEG simulation, Models (default), visualizations, README file, Report (Abstract, Conclusion, Ethical Risks, References)
 - Ella Aeby: Models (HMP learned shapes, HMP shapes + ramps, HMP residual learning, ERP + HMP, HMP learned shapes + least square maps), Report (Methods, Results, Discussion)
 - Clelia Messin-Roizard: Models (HMP tuned widths, HMP shuffled times, ERP baseline, least-square maps), Report (Introduction, Results, Discussion)
 
