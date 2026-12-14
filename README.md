@@ -169,7 +169,7 @@ Combines cross-validated event shapes with spatial maps fitted using least squar
 
 
 ## Results
-(steps: data prep -> fit -> simulate -> score)
+The results were obtained using the following pipeline: **data preparation → HMP model fitting → EEG signal reconstruction → quantitative evaluation.**
 
 | Model | R² pooled | Corr pooled | EV per trial | R² grand avg | EV grand avg | Corr grand avg | R² window ev0 | R² window ev1 | R² window ev2 | R² window ev3 |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -190,7 +190,7 @@ Combines cross-validated event shapes with spatial maps fitted using least squar
 | HMP learned + LS | **0.0495** | 0.2160 | 0.0556 | 0.7210 | 0.7597 | 0.8828 | -0.0335 | **0.0577** | 0.0682 | **0.0504** |
 | HMP learned + LS (< 300 ms) | 0.0471 | 0.2108 | 0.0525 | 0.7171 | 0.7563 | 0.8901 | -0.0127 | 0.0519 | 0.0642 | 0.0455 |
 
-*Bold*
+***Bold: best test score in each column (rows marked "train" excluded).***
 
 ## Findings
 
