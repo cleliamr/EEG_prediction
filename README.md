@@ -102,7 +102,6 @@ EEG_prediction/
 ├── Scoring.py                 # Evaluation metrics for comparing reconstructed and real EEG signals
 ├── cross_validation.py        # Cross-validation for optimizing event-specific pattern widths
 ├── event_plots.py             # Visualization of HMP events and event-specific results
-├── ramp_shapes.py             # Alternative ramp-shaped event templates for HMP
 ├── main_merged_all.ipynb      # Full pipeline on real raw EEG data (model selection, predictions, scoring)
 ├── main_simulated_data.ipynb  # Full pipeline on simulated data with realistic EEG noise (model selection, predictions, scoring)
 ├── overview.ipynb             # Provides an overview of the project, including the main analysis steps, methods, and results
@@ -243,7 +242,9 @@ Although HMP and the ERP explain overlapping within-trial variance, they capture
 
 Their combination consistently improves prediction over either approach alone in almost every participant, demonstrating that these two sources of information are largely complementary.
 
-> **Overall conclusion:** The comparison between HMP and the ERP does not establish whether HMP's detected events are real. Rather, it demonstrates that reconstructing single-trial EEG requires both trial-specific event dynamics and the slower activity shared across trials.
+## Main Takeaway
+
+The comparison between HMP and the ERP does not establish whether HMP's detected events are real. Rather, it demonstrates that reconstructing single-trial EEG requires both trial-specific event dynamics and the slower activity shared across trials - a combination of both HMP and ERP give the best prediction.
 
 
 ## Runtime and Computational Requirements
@@ -253,14 +254,14 @@ All experiments were conducted on an Apple Mac equipped with an M5 chip and 24 G
 - Memory: 24 GB unified memory
 - GPU: Integrated Apple GPU
 
-Execution time: Approximately 2 hours for the complete notebook.
+Execution time: Approximately 5 hours for the complete notebook.
 
-Runtime may vary depending on system workload and available computational resources.
+Runtime may vary depending on system workload and available computational resources. For systems with limited computational power, we recommend executing the analysis on a computing cluster.
 
 ## Authors and Contributions
-- Valeria Gonzalez Perez: clean noiseless data simulation, visualizations, README file, Report ()
-- Ella Aeby: Residual Learning YAY, Report (Methods)
-- Clelia Messin-Roizard: simulated data simulation, Report (Introduction)
+- Valeria Gonzalez Perez: pre-processing, simulated ground-truth EEG, Models (default), visualizations, README file, Report (Abstract, Conclusion, Ethical Risks, References)
+- Ella Aeby: Models (HMP learned shapes, HMP shapes + ramps, HMP residual learning, ERP + HMP, HMP learned shapes + least square maps), Report (Methods, Results, Discussion)
+- Clelia Messin-Roizard: Models (HMP tuned widths, HMP shuffled times, ERP baseline, least-square maps), Report (Introduction, Results, Discussion)
 
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
