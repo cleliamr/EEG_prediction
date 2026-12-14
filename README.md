@@ -259,9 +259,9 @@ Execution time: Approximately 5 hours for the complete notebook.
 Runtime may vary depending on system workload and available computational resources. For systems with limited computational power, we recommend executing the analysis on a computing cluster.
 
 ## Authors and Contributions
-- Valeria Gonzalez Perez: pre-processing, synthetic ground-truth EEG simulation, Models (default), visualizations, README file, Report (Abstract, Conclusion, Ethical Risks, References)
-- Ella Aeby: Models (HMP learned shapes, HMP shapes + ramps, HMP residual learning, ERP + HMP, HMP learned shapes + least square maps), Report (Methods, Results, Discussion)
-- Clelia Messin-Roizard: Models (HMP tuned widths, HMP shuffled times, ERP baseline, least-square maps), Report (Introduction, Results, Discussion)
+- Valeria Gonzalez Perez: Pre-processing, Synthetic ground-truth EEG simulation, Visualizations, Models (default), README file, Report (Abstract, Conclusion, Ethical Risks, References)
+- Ella Aeby: Pre-processing, Models (HMP learned shapes, HMP residual learning, ERP baseline, ERP + HMP, HMP shuffled times), Statistical analysis, Report (Methods, Results, Discussion)
+- Clélia Messin-Roizard: Models (HMP tuned widths,  HMP shapes + ramps, Least-squares maps, HMP learned shapes + least square maps), Model assessment on simulated data set, Report (Introduction, Methods, Results, Discussion)
 
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
