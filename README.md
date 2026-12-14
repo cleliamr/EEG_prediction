@@ -192,7 +192,59 @@ The results were obtained using the following pipeline: **data preparation → m
 
 ***Bold: best test score in each column (rows marked "train" excluded).***
 
-## Findings
+EV per trial is our main metric (it ignores each trial's offset, i.e. it measures what HMP claims to explain); the R² pooled also rewards the level of the signal. Differences are tested across the 26 participants (13.1 and 13.2).
+
+1. HMP's event times carry information. With shuffled times, the prediction collapses (R² pooled −0.003, EV per trial −0.046), and the real times are better in all 26 participants.
+2. Learned shapes beat HMP's default 50 ms half-sine on both metrics (EV +0.007, R² pooled +0.014; better in 23 of 26 participants for both). Wide half-sines or ramps raise the R² pooled but lower the EV per trial (tuned widths: 0.0095; ramps: 0.029): they reproduce slow activity common to all trials, not the trial-by-trial structure.
+3. The best model using HMP alone is residual learning (EV 0.052, R² pooled 0.034), significantly better than learned shapes on both metrics.
+4. HMP alone does not beat the ERP. Within trials, HMP with learned shapes and the ERP explain the same variance (EV 0.045 vs 0.045, no significant difference). On the R² pooled, the ERP is better (0.038 vs 0.028, better in 19 of 26 participants).
+5. HMP and the ERP are complementary. ERP + HMP is the best model (EV 0.069, R² pooled 0.049): it beats the ERP in all 26 participants and HMP alone in 25 of 26, on both metrics. HMP's trial-specific timing explains variance beyond the average signal.
+6. Least-squares maps improve HMP's maps (EV +0.010, 21 of 26 participants), but most of their R² pooled gain comes from the intercept (HMP + intercept alone: 0.014 → 0.039, EV unchanged). ERP + HMP remains better on the EV per trial (24 of 26); on the R² pooled, the two are not significantly different.
+7. No overfitting. Train and test scores are almost identical (e.g. LS maps + intercept: EV 0.051 vs 0.051; HMP 50 ms: 0.039 vs 0.038).
+8. All absolute scores remain low (EV per trial ≤ 0.07, R² pooled ≤ 0.05): even the best model explains only a small part of the single-trial EEG.
+
+## Key Findings
+
+### 1. Best Prediction
+
+- **Grand-average EEG:** The ERP provides the best prediction (\(R^2 = 0.97\)), as it is itself an average across trials.
+- **Single-trial EEG:** ERP + HMP achieves the best prediction, combining the slow activity common to all trials (ERP) with the trial-specific event timing captured by HMP.
+- **HMP-only approaches:** Residual learning achieves the best single-trial prediction among HMP-based approaches, reaching performance comparable to the ERP.
+
+### 2. Shape of the Events
+
+Most events are well described by HMP's standard **50 ms half-sine shape**, supporting this assumption. The main exception is the last event before the response, which has a longer learned shape with a sustained level preceding the event.
+
+Explicit ramps did not improve single-trial prediction. Furthermore, the sustained level disappears after removing the ERP, suggesting that it reflects slow stimulus-locked activity rather than an intrinsic property of the event.
+
+**Key takeaway:** The main limitation is not the shape of the events, but the EEG activity that HMP does not model.
+
+### 3. What HMP Captures and What It Misses
+
+| HMP captures | HMP misses |
+|:---|:---|
+| Trial-by-trial event timing | Slow activity common to all trials |
+| Temporal variability across trials | Mean level of each trial |
+
+Stimulus-locked models such as the ERP average out trial-specific event timing. Conversely, HMP does not reproduce the slow activity occurring between events, which the ERP captures. An additional constant is needed to represent the mean level of each trial.
+
+### 4. Real vs. Simulated Data
+
+On simulated data, the pipeline successfully recovers the true event shapes and achieves approximately **90% of the performance ceiling**.
+
+The lower scores on real EEG data therefore suggest that noise and unmodeled activity, rather than a failure of the reconstruction method itself, limit prediction performance.
+
+### 5. Why HMP Alone Does Not Beat the ERP
+
+Although HMP and the ERP explain overlapping within-trial variance, they capture different components of the EEG signal:
+
+- **ERP:** Reproduces slow stimulus-locked activity, particularly between events, but fails to capture trial-specific activity around the events.
+- **HMP:** Captures trial-specific event-related activity, but predicts little between events.
+
+Their combination consistently improves prediction over either approach alone in almost every participant, demonstrating that these two sources of information are largely complementary.
+
+> **Overall conclusion:** The comparison between HMP and the ERP does not establish whether HMP's detected events are real. Rather, it demonstrates that reconstructing single-trial EEG requires both trial-specific event dynamics and the slower activity shared across trials.
+
 
 ## Runtime and Computational Requirements
 All experiments were conducted on an Apple Mac equipped with an M5 chip and 24 GB of unified memory.
