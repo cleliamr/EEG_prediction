@@ -1,7 +1,7 @@
 # HMP prediction: simulating and scoring EEG from a fitted HMP model
 
-EPFL CS-433 Course ML project. Generates synthetic EEG from a fitted HMP `EventModel`
-(HalfSine case) and scores it against real EEG data.
+EPFL CS-433 Course ML project. Generates synthetic EEG from a fitted HMP `EventModel` 
+and scores it against real EEG data.
 
 ## Project Overview
 
@@ -11,11 +11,11 @@ HMP is a multivariate method for identifying sequences of underlying neural even
 
 The objective of this project is to evaluate how much of the real EEG signal can be reconstructed using these HMP-derived estimates. We use the fitted HMP model to generate synthetic EEG by combining the estimated event timings and scalp topographies with temporal waveforms representing individual neural events. The initial reconstruction follows HMP's default assumption of 50 ms half-sine event shapes.
 
-We then investigate whether alternative event representations improve reconstruction accuracy. Using cross-validation, we optimize the duration of individual events and explore data-driven event shapes, including half-sines and accumulation ramps. Particular attention is given to the final event, which may reflect gradual decision-related activity rather than a short, transient neural response. We also investigate learning event shapes from residual EEG activity after accounting for other events.
+We then investigate whether alternative event representations improve reconstruction accuracy. Using cross-validation, we optimize the duration of individual events and explore data-driven event shapes, half-sines of other widths and ramps similar to evidence accumulation. Particular attention is given to the final event, which may reflect gradual decision-related activity rather than a short, transient neural response. We also investigate learning event shapes from residual EEG activity after accounting for other events.
 
 To understand the contribution of HMP's trial-specific information, we compare the reconstructions against alternative approaches, including ERP-based predictions, shuffled event timings, and least-squares estimation of spatial maps. We additionally investigate combining ERP and HMP predictions to capture both stimulus-locked activity and trial-specific neural events.
 
-Reconstruction performance is evaluated on held-out EEG trials using complementary metrics, including pooled (R^2\), event-specific \(R^2\), correlation, explained variance per trial, and grand-average performance.
+Reconstruction performance is evaluated on held-out EEG trials using complementary metrics, including pooled R², event-specific R², correlation, explained variance per trial, and grand-average performance.
 
 Furthermore, in addition of applying the reconstruction methods to real EEG recordings, we evaluated the pipeline using simulated EEG data with known ground-truth event waveforms, scalp topographies, and timings. The dataset consisted of 100 trials across 59 electrodes, containing four 50 ms half-sine events with trial-specific latencies. To make the simulations more representative of real recordings, we added phase-scrambled real EEG as background noise. 
 
@@ -33,8 +33,8 @@ This project requires [Python](https://www.python.org/) and the [HMP Python pack
 
 ### 1. Install Python and PIP
 
-- Install [Python](https://www.python.org/)
-- Install [PIP](https://pip.pypa.io/en/stable/installation/) 
+- Install [Python 3.12](https://www.python.org/) (the version used for this project)
+- Install [PIP](https://pip.pypa.io/en/stable/installation/)
 
 ### 2. Create and activate a virtual environment (recommended)
 
@@ -58,26 +58,18 @@ pip install -r requirements.txt
 
 ### 4. Install HMP
 
-Follow the [official HMP installation guide](https://hmp.readthedocs.io/en/latest/installation.html).
+The results were obtained with a specific version of HMP. It is installed by `requirements.txt` (step 3) with the line
 
-Alternatively, install HMP directly from the [official HMP GitHub repository](https://github.com/GWeindel/hmp):
+    git+https://github.com/GWeindel/hmp.git@5b0a66476f309b6adca39d5b3391f0d6c1b860a3
 
-```bash
-git clone https://github.com/gweindel/hmp.git
-cd hmp
+so no separate installation is needed. To install it manually:
 
-# Switch to the development branch (optional)
-git switch devel
+    pip install "git+https://github.com/GWeindel/hmp.git@5b0a66476f309b6adca39d5b3391f0d6c1b860a3"
 
-# Install HMP
-pip install -e .
-```
-
-For additional information about the HMP package, refer to the [official HMP website](https://hmp.readthedocs.io/en/latest/) 
+Git must be installed for this to work. Newer versions of HMP may give slightly different results. For more information, see the [official HMP documentation](https://hmp.readthedocs.io/en/latest/).
 
 ## Data Availability
-
-The data can be found on the associated [OSF](https://osf.io/j6xuv) and [Github](https://github.com/GWeindel/decision-times), copy archived at (Weindel, 2025)[\[2\]](#references)
+The data can be found on the asso ciated [OSF repository](https://osf.io/j6xuv) and on [GitHub](https://github.com/GWeindel/decision-times) (Weindel et al., 2025, see [\[2\]](#references)).
 
 Place the unzipped files in `data/` (not tracked by git).
 
@@ -87,7 +79,7 @@ Place the unzipped files in `data/` (not tracked by git).
 |:---|:---:|:---|:---|:---|
 | Weindel G, Borst JP, van Maanen L | 2025 | Decision-making components and times revealed by the single-trial electroencephalogram | [OSF Repository](https://osf.io/j6xuv) | Open Science Framework (OSF), j6xuv |
 
-The data consists of 26 participants performing a perceptural decision task, with the recorded EEG band-passed filtered between 0.01 and 40 Hz. Trials with an RT faster than 100 ms or slower than 3000 ms or in which an electrode exceeded a rejection threshold of 100 μV during the stimulus-response interval were rejected (3.1% of trials were rejected) [\[2\]](#references).The HMP model was fitted on this data by the authors. The HMP output gives, for 28 100 trials pooled over all participants, the probability that each of the 4 events peaks at each of the 761 samples after the stimulus (256 Hz). Each trial is also described by its reaction time, participant and trial number. The EEG of each participant was provided as epochs of about 1 100 trials, with 32 scalp electrodes and 5 auxiliary channels, sampled at 512 Hz from −200 to 3 000 ms around the stimulus.
+The data consists of 26 participants performing a perceptual decision task, with the recorded EEG band-pass filtered between 0.01 and 40 Hz. Trials with an RT faster than 100 ms or slower than 3000 ms or in which an electrode exceeded a rejection threshold of 100 μV during the stimulus-response interval were rejected (3.1% of trials were rejected) [\[2\]](#references).The HMP model was fitted on this data by the authors. The HMP output gives, for 28 100 trials pooled over all participants, the probability that each of the 4 events peaks at each of the 761 samples after the stimulus (256 Hz). Each trial is also described by its reaction time, participant and trial number. The EEG of each participant was provided as epochs of about 1 100 trials, with 32 scalp electrodes and 5 auxiliary channels, sampled at 512 Hz from −200 to 3 000 ms around the stimulus.
 
 The simulated dataset was generated with the tutorial 1 of the HMP package (tutorial-1.ipynb)
 
@@ -98,20 +90,31 @@ The project directory is organized as follows:
 
 ```text
 EEG_prediction/
-├── helper_functions.py        # Data loading function and submission file creation
+├── helper_functions.py        # HMP helper functions from G. Weindel (simulate_from_hmpfit, HalfSine, EvidenceAccumulation)
 ├── Load_simulated_data.py     # Data loading and preparation of simulated EEG data for reconstruction analysis
 ├── Least_square.py            # Implements the least-squares method to reconstruct EEG signals from HMP event probabilities
-├── Scoring.py                 # Evaluation metrics for comparing reconstructed and real EEG signals
-├── cross_validation.py        # Cross-validation for optimizing event-specific pattern widths
+├── Scoring.py                 # Train/test split and all metrics (pooled R², EV per trial, grand average, event windows)
+├── cross_validation.py        # Cross-validation of event shapes: half-sine widths, learned shapes, ramps, residual learning
 ├── event_plots.py             # Visualization of HMP events and event-specific results
-├── main_merged_all.ipynb      # Full pipeline on real raw EEG data (model selection, predictions, scoring)
-├── main_simulated_data.ipynb  # Full pipeline on simulated data with realistic EEG noise (model selection, predictions, scoring)
-├── overview.ipynb             # Provides an overview of the data
+├── main_merged_all.ipynb      # Full pipeline on real raw EEG data (model selection, predictions, scoring, paired tests)
+├── main_simulated_data.ipynb  # Same fll pipeline on the simulated dataset with realistic EEG noise (model selection, predictions, scoring, paired tests)
+├── overview.ipynb             # Provides an overview of the real EEG dataset and the HMP output
 ├── requirements.txt           # Project dependencies
 ├── tutorial-1.ipynb           # Tutorial 1 from HMP package used to generate the simulated dataset
+├── simulations.py             # Helper functions used in the tutorial-1
 └── README.md                  # Project documentation
 
 ```
+
+## How to reproduce
+
+1. Put the 26 files `<participant>_epo.fif` in `data/` and the HMP fit (`estimates.pkl`, `model.pkl`, provided by G. Weindel) in `data/estimation_files/`.
+2. Run `main_merged_all.ipynb` from top to bottom. It fits and scores all models on the same test trials and writes the result tables and figures.
+3. For the simulated data, put `dataset_raw.fif` and `dataset_raw_generating_events.npy` in `data_new/` and run `main_simulated_data.ipynb`.
+4. `overview.ipynb` (optional) reproduces the exploration of the data.
+
+The full run takes several hours. Results and cross-validation choices are saved after each model (`results_checkpoint.pkl`, `checkpoint.pkl`), so after a crash, re-run sections 1 and 2 and continue from the first model not yet saved. Delete these files to start from scratch.
+
 ## Preprocessing
 
 The project uses pre-epoched and pre-processed EEG recordings from the original HMP analysis, provided as participant-specific `.fif` files. 
@@ -151,11 +154,15 @@ Learns each event's shape from the residual EEG after subtracting the predicted 
 
 ### 6. ERP + HMP
 
-Combines a stimulus-locked Event-Related Potential (ERP) baseline with HMP's trial-specific event predictions. The ERP captures activity shared across trials, while HMP models additional activity associated with the timing of individual events.
+Combines a stimulus-locked Event-Related Potential (ERP) baseline with HMP's trial-specific event predictions. The ERP of the training trials is first subtracted from the EEG, the HMP 
+maps and event shapes are then re-estimated on this ERP-free EEG,  and the prediction is the ERP plus the HMP events. 
+The ERP captures activity shared across trials, while HMP models additional activity associated with the timing of individual events.
+
 
 ### 7. HMP Shuffled Times (Control)
 
-Uses the same HMP model and event shapes, but assigns each trial event timings from another trial of the same participant. This control tests whether the original trial-specific HMP timings contribute meaningful information to EEG reconstruction.
+Uses the same HMP model and event shapes, but assigns each trial the event timings of another trial of the same participant, rescaled to the trial's own response time so that the event order and the response time are preserved.
+This control tests whether the original trial-specific HMP timings contribute meaningful information to EEG reconstruction.
 
 ### 8. ERP Baseline
 
@@ -169,20 +176,28 @@ Fits the spatial maps associated with each HMP event directly to the training EE
 
 Combines cross-validated event shapes with spatial maps fitted using least squares. We test this approach with all candidate half-sine widths and with widths restricted to below 300 ms, to examine whether more flexible spatial maps improve reconstruction without capturing overly slow background activity.
 
+## Training and Evaluation
+
+- **Train/test split:** 20 % of the trials are held out as a test set (random split, seed 0) and used once, after all choices were made. The same test trials are used for every model.
+- **Scalp maps:** averaged per participant over the training trials only, so test trials never enter the maps used to predict them.
+- **Cross-validation:** 5 folds on the training trials. The shape of each event is chosen one event at a time, with the other events fixed, and passes over the four events are repeated until no shape changes, with at most 5 passes (3 for the ramps and for residual learning). Selection criterion: pooled R² over all validation samples.
+- **Candidate shapes:** half-sines from 20 to 600 ms, learned shapes over ±10, 25, 50 or 100 samples (lags covered by fewer than 20 % of the trials are discarded), ramps of 100–600 ms or starting at the previous event, and shapes learned on residuals.
+- **Metrics:** pooled R², pooled correlation, explained variance (EV) per trial, the same scores on the grand average (samples where at least 50 % of the trials are still running), and R² in a window of ±6 samples (±23 ms) around each event.
+- **Statistics:** paired t-tests across the 26 participants on the EV per trial and on the pooled R², with a Holm correction (Wilcoxon tests as a check).
 
 ## Results
 The results were obtained using the following pipeline: **data preparation → model fitting and parameter estimation → EEG signal reconstruction → scoring.**
 
-| Model | R² pooled | Corr pooled | EV per trial | R² grand avg | EV grand avg | Corr grand avg | R² window ev0 | R² window ev1 | R² window ev2 | R² window ev3 |
-|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Model | R² pooled | corr pooled | EV per trial | R² grand avg | EV grand avg | corr grand avg | R² window ev0 | R² window ev1 | R² window ev2 | R² window ev3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | HMP 50 ms | 0.0137 | 0.1400 | 0.0384 | -0.2397 | 0.5823 | 0.7686 | 0.0201 | 0.0428 | 0.0479 | 0.0396 |
 | HMP tuned widths | 0.0186 | 0.1521 | 0.0095 | 0.6109 | 0.7338 | 0.8742 | 0.0237 | 0.0399 | 0.0421 | 0.0321 |
 | HMP learned shapes | 0.0279 | 0.1654 | 0.0454 | 0.5715 | 0.6690 | 0.8294 | 0.0100 | 0.0318 | 0.0350 | 0.0448 |
 | HMP shapes + ramps (CV) | 0.0314 | 0.1805 | 0.0293 | 0.5584 | 0.6468 | 0.8541 | **0.0295** | 0.0521 | 0.0572 | 0.0088 |
 | HMP residual learning | 0.0344 | 0.1824 | 0.0519 | 0.4913 | 0.6638 | 0.8201 | 0.0174 | 0.0357 | 0.0436 | 0.0449 |
-| ERP + HMP learned shapes | 0.0494 | **0.2238** | **0.0690** | **0.8353** | **0.8490** | **0.9755** | 0.0255 | **0.0576** | **0.0683** | 0.0385 |
+| ERP + HMP learned shapes | 0.0494 | **0.2238** | **0.0690** | 0.8353 | 0.8490 | 0.9755 | 0.0255 | 0.0576 | **0.0683** | 0.0385 |
 | HMP shuffled times | -0.0032 | 0.0870 | -0.0462 | 0.3436 | 0.4436 | 0.6852 | -0.1006 | -0.1238 | -0.1811 | 0.0247 |
-| ERP (train mean) | 0.0381 | 0.1982 | 0.0447 | 0.9657 | 0.9796 | 0.9908 | -0.0235 | 0.0029 | -0.0453 | 0.0193 |
+| ERP (train mean) | 0.0381 | 0.1982 | 0.0447 | **0.9657** | **0.9796** | **0.9908** | -0.0235 | 0.0029 | -0.0453 | 0.0193 |
 | HMP 50 ms + intercept | 0.0391 | 0.1936 | 0.0384 | 0.5368 | 0.5823 | 0.7686 | -0.0196 | -0.0041 | 0.0370 | 0.0350 |
 | LS maps only (test) | 0.0151 | 0.1413 | 0.0392 | -0.1656 | 0.5654 | 0.7624 | 0.0292 | 0.0533 | 0.0578 | 0.0428 |
 | LS maps only (train) | 0.0152 | 0.1448 | 0.0398 | -0.2555 | 0.5676 | 0.7630 | 0.0259 | 0.0551 | 0.0633 | 0.0424 |
@@ -192,14 +207,15 @@ The results were obtained using the following pipeline: **data preparation → m
 | HMP learned + LS | **0.0495** | 0.2160 | 0.0556 | 0.7210 | 0.7597 | 0.8828 | -0.0335 | **0.0577** | 0.0682 | **0.0504** |
 | HMP learned + LS (< 300 ms) | 0.0471 | 0.2108 | 0.0525 | 0.7171 | 0.7563 | 0.8901 | -0.0127 | 0.0519 | 0.0642 | 0.0455 |
 
-***Bold: best test score in each column (rows marked "train" excluded).***
+*Bold: best test score in each column (rows marked "train" excluded).
 
-EV per trial is our main metric (it ignores each trial's offset, i.e. it measures what HMP claims to explain); the R² pooled also rewards the level of the signal. Differences are tested across the 26 participants (13.1 and 13.2).
+The pooled R² and the EV per trial are our two main metrics. The EV per trial ignores each trial's offset, so it measures the within-trial variability that HMP claims to explain, whereas the pooled R² also rewards the level of the signal. 
+Differences between models are tested across the 26 participants (sections 13.1–13.2 of `main_merged_all.ipynb`).
 
 1. HMP's event times carry information. With shuffled times, the prediction collapses (R² pooled −0.003, EV per trial −0.046), and the real times are better in all 26 participants.
 2. Learned shapes beat HMP's default 50 ms half-sine on both metrics (EV +0.007, R² pooled +0.014; better in 23 of 26 participants for both). Wide half-sines or ramps raise the R² pooled but lower the EV per trial (tuned widths: 0.0095; ramps: 0.029): they reproduce slow activity common to all trials, not the trial-by-trial structure.
 3. The best model using HMP alone is residual learning (EV 0.052, R² pooled 0.034), significantly better than learned shapes on both metrics.
-4. HMP alone does not beat the ERP. Within trials, HMP with learned shapes and the ERP explain the same variance (EV 0.045 vs 0.045, no significant difference). On the R² pooled, the ERP is better (0.038 vs 0.028, better in 19 of 26 participants).
+4. HMP alone does not beat the ERP. Within trials, HMP with learned shapes and the ERP explain about the same variance (EV 0.045 vs 0.045, no significant difference). On the R² pooled, the ERP is better (0.038 vs 0.028, better in 19 of 26 participants).
 5. HMP and the ERP are complementary. ERP + HMP is the best model (EV 0.069, R² pooled 0.049): it beats the ERP in all 26 participants and HMP alone in 25 of 26, on both metrics. HMP's trial-specific timing explains variance beyond the average signal.
 6. Least-squares maps improve HMP's maps (EV +0.010, 21 of 26 participants), but most of their R² pooled gain comes from the intercept (HMP + intercept alone: 0.014 → 0.039, EV unchanged). ERP + HMP remains better on the EV per trial (24 of 26); on the R² pooled, the two are not significantly different.
 7. No overfitting. Train and test scores are almost identical (e.g. LS maps + intercept: EV 0.051 vs 0.051; HMP 50 ms: 0.039 vs 0.038).
@@ -209,7 +225,7 @@ EV per trial is our main metric (it ignores each trial's offset, i.e. it measure
 
 ### 1. Best Prediction
 
-- **Grand-average EEG:** The ERP provides the best prediction (\(R^2 = 0.97\)), as it is itself an average across trials.
+- **Grand-average EEG:** The ERP provides the best prediction (R² = 0.97), as it is itself an average across trials.
 - **Single-trial EEG:** ERP + HMP achieves the best prediction, combining the slow activity common to all trials (ERP) with the trial-specific event timing captured by HMP.
 - **HMP-only approaches:** Residual learning achieves the best single-trial prediction among HMP-based approaches, reaching performance comparable to the ERP.
 
@@ -238,7 +254,7 @@ The lower scores on real EEG data therefore suggest that noise and unmodeled act
 
 ### 5. Why HMP Alone Does Not Beat the ERP
 
-Although HMP and the ERP explain overlapping within-trial variance, they capture different components of the EEG signal:
+Although HMP and the ERP explain about as much within-trial variance, they capture different components of the EEG signal:
 
 - **ERP:** Reproduces slow stimulus-locked activity, particularly between events, but fails to capture trial-specific activity around the events.
 - **HMP:** Captures trial-specific event-related activity, but predicts little between events.
@@ -247,8 +263,7 @@ Their combination consistently improves prediction over either approach alone in
 
 ## Main Takeaway
 
-The comparison between HMP and the ERP does not establish whether HMP's detected events are real. Rather, it demonstrates that reconstructing single-trial EEG requires both trial-specific event dynamics and the slower activity shared across trials - a combination of both HMP and ERP give the best prediction.
-
+HMP's single-trial event times carry real information about the EEG, and its default 50\,ms half-sine is a good description of most events. On its own, HMP explains as much within-trial variance as the ERP, and the two combined give the best prediction. The main gap between HMP's predictions and the EEG is slow stimulus-locked activity, which HMP does not model.
 
 ## Runtime and Computational Requirements
 All experiments were conducted on an Apple Mac equipped with an M5 chip and 24 GB of unified memory.
@@ -262,11 +277,12 @@ Execution time: Approximately 5 hours for the complete notebook.
 Runtime may vary depending on system workload and available computational resources. For systems with limited computational power, we recommend executing the analysis on a computing cluster.
 
 ## Authors and Contributions
-- Valeria Gonzalez Perez: Pre-processing, Synthetic ground-truth EEG simulation, Visualizations, Models (default), README file, Report (Abstract, Conclusion, Ethical Risks, References)
-- Ella Aeby: Pre-processing, Models (HMP learned shapes, HMP residual learning, ERP baseline, ERP + HMP, HMP shuffled times), Statistical analysis, Report (Methods, Results, Discussion)
-- Clélia Messin-Roizard: Models (HMP tuned widths,  HMP shapes + ramps, Least-squares maps, HMP learned shapes + least square maps), Model assessment on simulated data set, Report (Introduction, Methods, Results, Discussion)
+- Valeria Gonzalez Perez (valeria.gonzalezperez@epfl.ch): Pre-processing, Synthetic ground-truth EEG simulation, Scoring visualizations, README file, Report (Ethical Risks, References)
+- Ella Aeby (ella.aeby@epfl.ch): Pre-processing, Models (HMP learned shapes, HMP residual learning, ERP baseline, ERP + HMP, HMP shuffled times), Models performances visualizations, Statistical analysis, Report (Abstract, Methods, Results, Discussion, Conclusion)
+- Clélia Messin-Roizard (clelia.messin-roizard@epfl.ch):  Pre-processing, Models (default, HMP tuned widths,  HMP shapes + ramps, Least-squares maps, HMP learned shapes + least square maps), Model assessment on simulated data set, Report (Introduction, Methods, Results, Discussion, Conclusion)
 
 ## References
 1. Weindel, G., van Maanen, L., & Borst, J. P. (2024). Trial-by-trial detection of cognitive events in neural time-series. Imaging Neuroscience. <https://doi.org/10.1162/imag_a_00400>
 2. Weindel, G., Borst, J. P., & van Maanen, L. (2025). Decision-making components and times revealed by the single-trial electroencephalogram. eLife. <https://doi.org/10.7554/eLife.108049>
-3. HMP package: [GitHub Repository](https://github.com/GWeindel/hmp)  & [latest API version](https://hmp.readthedocs.io/en/latest/) 
+3. HMP package: [GitHub Repository](https://github.com/GWeindel/hmp)  & [latest API version](https://hmp.readthedocs.io/en/latest/)
+4. Libraries: MNE-Python, xarray, NumPy, SciPy, scikit-learn, pandas, matplotlib, seaborn (versions in `requirements.txt`).
