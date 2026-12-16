@@ -101,6 +101,7 @@ EEG_prediction/
 ├── overview.ipynb             # Provides an overview of the real EEG dataset and the HMP output
 ├── requirements.txt           # Project dependencies
 ├── tutorial-1.ipynb           # Tutorial 1 from HMP package used to generate the simulated dataset
+├── simulations.py             # Helper functions used in the tutorial-1
 └── README.md                  # Project documentation
 
 ```
