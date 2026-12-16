@@ -17,7 +17,7 @@ To understand the contribution of HMP's trial-specific information, we compare t
 
 Reconstruction performance is evaluated on held-out EEG trials using complementary metrics, including pooled (R^2\), event-specific \(R^2\), correlation, explained variance per trial, and grand-average performance.
 
-Furthermore, before applying the reconstruction methods to real EEG recordings, we evaluated the pipeline using simulated EEG data with known ground-truth event waveforms, scalp topographies, and timings. The dataset consisted of 100 trials across 59 electrodes, containing four 50 ms half-sine events with trial-specific latencies. To make the simulations more representative of real recordings, we added phase-scrambled real EEG as background noise. 
+Furthermore, in additiont of applying the reconstruction methods to real EEG recordings, we evaluated the pipeline using simulated EEG data with known ground-truth event waveforms, scalp topographies, and timings. The dataset consisted of 100 trials across 59 electrodes, containing four 50 ms half-sine events with trial-specific latencies. To make the simulations more representative of real recordings, we added phase-scrambled real EEG as background noise. 
 
 Having access to the ground truth allowed us to systematically evaluate the reconstruction pipeline, investigate whether cross-validation could recover the underlying event shapes, compare HMP-derived and least-squares scalp maps, and assess the importance of accurate single-trial event timing.
 
