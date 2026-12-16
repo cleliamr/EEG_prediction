@@ -89,6 +89,8 @@ Place the unzipped files in `data/` (not tracked by git).
 
 The data consists of 26 participants performing a perceptural decision task, with the recorded EEG band-passed filtered between 0.01 and 40 Hz. Trials with an RT faster than 100 ms or slower than 3000 ms or in which an electrode exceeded a rejection threshold of 100 μV during the stimulus-response interval were rejected (3.1% of trials were rejected) [\[2\]](#references).The HMP model was fitted on this data by the authors. The HMP output gives, for 28 100 trials pooled over all participants, the probability that each of the 4 events peaks at each of the 761 samples after the stimulus (256 Hz). Each trial is also described by its reaction time, participant and trial number. The EEG of each participant was provided as epochs of about 1 100 trials, with 32 scalp electrodes and 5 auxiliary channels, sampled at 512 Hz from −200 to 3 000 ms around the stimulus.
 
+The simulated dataset was generated with the tutorial 1 of the HMP package (tutorial-1.ipynb)
+
 
 ## Project Structure
 
@@ -104,8 +106,9 @@ EEG_prediction/
 ├── event_plots.py             # Visualization of HMP events and event-specific results
 ├── main_merged_all.ipynb      # Full pipeline on real raw EEG data (model selection, predictions, scoring)
 ├── main_simulated_data.ipynb  # Full pipeline on simulated data with realistic EEG noise (model selection, predictions, scoring)
-├── overview.ipynb             # Provides an overview of the project, including the main analysis steps, methods, and results
+├── overview.ipynb             # Provides an overview of the data
 ├── requirements.txt           # Project dependencies
+├── tutorial-1.ipynb           # Tutorial 1 from HMP package used to generate the simulated dataset
 └── README.md                  # Project documentation
 
 ```
