@@ -103,8 +103,9 @@ EEG_prediction/
 ├── simulations.py             # Helper functions used in the tutorial-1
 ├── .gitignore                 # Specifies files and directories that Git should ignore and not track in the repository
 └── README.md                  # Project documentation
-
 ```
+
+`main_merged_all.ipynb` and `main_simulated_data.ipynb` are guided notebooks: each step is explained in a Markdown cell, followed by its results and interpretation. They contain more detailed results than the report and this README.
 
 ## How to reproduce
 
@@ -187,6 +188,8 @@ This control tests whether the original trial-specific HMP timings contribute me
 
 ## Results
 The results were obtained using the following pipeline: **data preparation → model fitting and parameter estimation → EEG signal reconstruction → scoring.**
+
+This section summarises the main results. More detailed results, with the interpretation of each step, are given in the guided notebooks `main_merged_all.ipynb` (real data) and `main_simulated_data.ipynb` (simulated data).
 
 | Model | R² pooled | corr pooled | EV per trial | R² grand avg | EV grand avg | corr grand avg | R² window ev0 | R² window ev1 | R² window ev2 | R² window ev3 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
