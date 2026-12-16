@@ -102,6 +102,7 @@ EEG_prediction/
 ├── requirements.txt           # Project dependencies
 ├── tutorial-1.ipynb           # Tutorial 1 from HMP package used to generate the simulated dataset
 ├── simulations.py             # Helper functions used in the tutorial-1
+├── .gitignore                 # Specifies files and directories that Git should ignore and not track in the repository
 └── README.md                  # Project documentation
 
 ```
